@@ -265,12 +265,12 @@
     if (!pg) { toastMain('الصفحة ' + p + ' مو موجودة بصور هذا المخطط.'); return; }
     cur = p; vw.classList.add('on'); document.body.style.overflow = 'hidden';
     $('vt').textContent = pg.title; $('vs').textContent = 'صفحة ' + p + (pg.desc ? ' · ' + pg.desc : '');
-    ping.style.animation = 'none'; sel = null; drawSel();
+    ping.style.animation = 'none'; sel = null; ov.innerHTML = ''; sheet.classList.remove('on');
     var tok = ++loadTok, ran = false;
     im.onload = function () {
       if (ran || tok !== loadTok) return; ran = true;
       ov.setAttribute('width', im.naturalWidth); ov.setAttribute('height', im.naturalHeight); ov.setAttribute('viewBox', '0 0 ' + PW + ' ' + PH);
-      fit();
+      fit(); if (CIRC && CIRC.nets[p]) drawSel();
       if (fx != null) setTimeout(function () { focus(fx, fy, z); }, 60);
       if (after) setTimeout(after, 90);
     };
@@ -278,7 +278,7 @@
     if (im.complete && im.naturalWidth) setTimeout(function () { im.onload(); }, 0);
     var h = $('hint'); h.style.opacity = 1; setTimeout(function () { h.style.opacity = 0; }, 2600);
   }
-  function closeV() { vw.classList.remove('on'); document.body.style.overflow = ''; sel = null; drawSel(); }
+  function closeV() { vw.classList.remove('on'); document.body.style.overflow = ''; sel = null; CIRC = null; drawSel(); }
   function step(d) { var L = D.pages.map(function (p) { return p.n; }), i = L.indexOf(cur) + d; if (i >= 0 && i < L.length) openP(L[i]); }
 
   /* wire hit-test + drawing */
@@ -294,7 +294,7 @@
         var d = Math.hypot(ax + t * dx - px, ay + t * dy - py); if (d < bd) { bd = d; best = i; }
       }
     }
-    sel = (best >= 0 && bd <= tol) ? best : null; drawSel();
+    CIRC = null; sel = (best >= 0 && bd <= tol) ? best : null; drawSel();
   }
   function ends(net) {
     var m = {}, s = net.s, out = [], j, k;
@@ -303,6 +303,7 @@
     return out;
   }
   function drawSel() {
+    if (CIRC && CIRC.nets[cur]) { drawCircuit(); return; }
     if (sel == null || !NETS[cur] || !NETS[cur][sel]) { ov.innerHTML = ''; sheet.classList.remove('on'); return; }
     var n = NETS[cur][sel], d = '';
     for (var j = 0; j < n.s.length; j += 4) d += 'M' + n.s[j] + ' ' + n.s[j + 1] + 'L' + n.s[j + 2] + ' ' + n.s[j + 3];
@@ -320,8 +321,120 @@
     if (n.cmp) h += '<div class="row"><span>قريب من</span>' + n.cmp.slice(0, 10).map(chip).join('') + '</div>';
     if (n.ref) h += '<div class="row"><span>يكمل</span>' + n.ref.map(function (r) { return '<button type="button" class="view" data-jump="' + r[0] + '|' + r[1] + '">' + EYE + 'ص ' + r[0] + ' · عمود ' + r[1] + '</button>'; }).join('') + '</div>';
     else if (E.length) h += '<div class="row"><span>النهايات</span>النقاط الزرقاء هي نهايات السلك بهاي الصفحة</div>';
+    h += '<div class="row"><button type="button" class="view" id="circBtn">⚡ تتبّع الدائرة كاملة</button><span style="font-size:12px">من البداية للنهاية، عبر القطع والصفحات</span></div>';
     sheet.innerHTML = h; sheet.classList.add('on');
   }
+  /* ---------- full circuit tracing: through components and across pages ---------- */
+  var CIRC = null, HOPS = {};
+  var RAIL = { PE: 1, '0V': 1, GND: 1, N: 1, '24V': 1, '+24V': 1, '26V': 1, GNYE: 1 };
+  function pageEnds(p) {
+    var L = NETS[p] || [], out = [];
+    L.forEach(function (n, i) {
+      var m = {}, s = n.s, j, k;
+      for (j = 0; j < s.length; j += 2) { k = Math.round(s[j]) + ',' + Math.round(s[j + 1]); m[k] = (m[k] || 0) + 1; }
+      for (j = 0; j < s.length; j += 4) {
+        [[0, 2], [2, 0]].forEach(function (ab) {
+          var x = s[j + ab[0]], y = s[j + ab[0] + 1], ox = s[j + ab[1]], oy = s[j + ab[1] + 1];
+          if (m[Math.round(x) + ',' + Math.round(y)] !== 1) return;
+          var l = Math.hypot(x - ox, y - oy); if (l < 0.5) return;
+          out.push({ x: x, y: y, dx: (x - ox) / l, dy: (y - oy) / l, net: i });
+        });
+      }
+    });
+    return out;
+  }
+  function pageHops(p) {
+    if (HOPS[p]) return HOPS[p];
+    var E = pageEnds(p), g = {}, H = {};
+    E.forEach(function (e) { var k = Math.floor(e.x / 30) + ',' + Math.floor(e.y / 30); (g[k] = g[k] || []).push(e); });
+    E.forEach(function (e) {
+      var best = null, bt = 1e9, gx = Math.floor(e.x / 30), gy = Math.floor(e.y / 30);
+      for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) (g[(gx + a) + ',' + (gy + b)] || []).forEach(function (f) {
+        if (f.net === e.net) return;
+        var vx = f.x - e.x, vy = f.y - e.y, tt = vx * e.dx + vy * e.dy, perp = Math.abs(vx * e.dy - vy * e.dx);
+        if (tt > 1 && tt <= 28 && perp < 1.6 && e.dx * f.dx + e.dy * f.dy < -0.95 && tt < bt) { bt = tt; best = f; }
+      });
+      if (best) {
+        (H[e.net] = H[e.net] || []).push({ j: best.net, a: [e.x, e.y], b: [best.x, best.y] });
+        (H[best.net] = H[best.net] || []).push({ j: e.net, a: [best.x, best.y], b: [e.x, e.y] });
+      }
+    });
+    HOPS[p] = H; return H;
+  }
+  function isRail(n) {
+    if (good(n.lab).concat(n.lab || []).some(function (x) { return RAIL[x] || /^(PE|0V|GND|N)[-:]/.test(x); })) return true;
+    return ends(n).length > 12;
+  }
+  function buildCircuit(p0, i0) {
+    var nets = {}, hops = {}, order = [], q = [[p0, i0]], count = 0, MAX = 300;
+    function add(p, i) { nets[p] = nets[p] || {}; if (nets[p][i]) return false; nets[p][i] = 1; order.push([p, i]); q.push([p, i]); count++; return true; }
+    nets[p0] = {}; nets[p0][i0] = 1; order.push([p0, i0]);
+    while (q.length && count < MAX) {
+      var c = q.shift(), p = c[0], i = c[1], n = NETS[p][i];
+      if (!(p === p0 && i === i0) && isRail(n)) continue;          /* rails (PE, 0V, 24V…) end the walk */
+      (pageHops(p)[i] || []).forEach(function (h) {
+        var before = nets[p] && nets[p][h.j];
+        add(p, h.j);
+        if (!before) (hops[p] = hops[p] || []).push([h.a[0], h.a[1], h.b[0], h.b[1]]);
+      });
+      (n.ref || []).forEach(function (r) {
+        if (!NETS[r[0]]) return;
+        var j = pickNet(r[0], good(n.lab), p); if (j >= 0) add(r[0], j);
+      });
+    }
+    var pages = Object.keys(nets).map(Number).sort(function (a, b) { return a - b; });
+    var cmp = [];
+    order.forEach(function (o) { (NETS[o[0]][o[1]].cmp || []).forEach(function (x) { if (cmp.indexOf(x) < 0) cmp.push(x); }); });
+    return { start: [p0, i0], nets: nets, hops: hops, pages: pages, order: order, cmp: cmp, capped: count >= MAX };
+  }
+  function drawCircuit() {
+    var L = NETS[cur], set = CIRC.nets[cur], ns = 'vector-effect="non-scaling-stroke"', dMain = '', dOther = '', E = [];
+    Object.keys(set).forEach(function (k) {
+      var n = L[+k], d = '';
+      for (var j = 0; j < n.s.length; j += 4) d += 'M' + n.s[j] + ' ' + n.s[j + 1] + 'L' + n.s[j + 2] + ' ' + n.s[j + 3];
+      if (CIRC.start[0] === cur && CIRC.start[1] === +k) dMain += d; else dOther += d;
+      E = E.concat(ends(n));
+    });
+    var hd = (CIRC.hops[cur] || []).map(function (h) { return 'M' + h[0] + ' ' + h[1] + 'L' + h[2] + ' ' + h[3]; }).join('');
+    var all = dMain + dOther;
+    ov.innerHTML = '<rect width="' + PW + '" height="' + PH + '" fill="#0b1020" opacity=".55"/>' +
+      '<path d="' + all + '" stroke="#ff3b2f" stroke-width="13" opacity=".25" fill="none" stroke-linecap="round" ' + ns + '/>' +
+      '<path d="' + dOther + '" stroke="#ffb547" stroke-width="4" fill="none" stroke-linecap="round" ' + ns + '/>' +
+      '<path d="' + dMain + '" stroke="#ff5a3c" stroke-width="5" fill="none" stroke-linecap="round" ' + ns + '/>' +
+      (hd ? '<path d="' + hd + '" stroke="#2fe08f" stroke-width="4" stroke-dasharray="3 4" fill="none" ' + ns + '/>' : '') +
+      '<path class="flowp" d="' + all + '" stroke="#fff" stroke-width="2" stroke-dasharray="8 20" fill="none" stroke-linecap="round" ' + ns + '/>' +
+      E.map(function (e) { return '<circle cx="' + e[0] + '" cy="' + e[1] + '" r="3.5" fill="#38d6ff" stroke="#fff" stroke-width="1.5" ' + ns + '/>'; }).join('');
+    var start = NETS[CIRC.start[0]][CIRC.start[1]], nm = netName(start);
+    var here = Object.keys(set).length, tot = CIRC.order.length;
+    var h = '<div class="nm"><i style="background:#ffb547;box-shadow:0 0 10px #ffb547"></i><b>⚡ ' + esc(nm || 'دائرة') + '</b><span class="pg" style="margin-right:auto">' + tot + ' سلك · ' + CIRC.pages.length + ' صفحة</span><button type="button" class="view ghost" id="selclr">مسح</button></div>';
+    h += '<div class="row"><span>الصفحات</span>' + CIRC.pages.map(function (p) {
+      var c = Object.keys(CIRC.nets[p]).length;
+      return '<button type="button" class="view' + (p === cur ? '' : ' ghost') + '" data-cpage="' + p + '">ص ' + p + ' · ' + c + '</button>';
+    }).join('') + '</div>';
+    if (CIRC.cmp.length) h += '<div class="row"><span>تمر على</span>' + CIRC.cmp.slice(0, 24).map(function (x) { return '<span class="chip"><code>' + esc(x) + '</code></span>'; }).join('') + '</div>';
+    h += '<div class="row" style="font-size:12px"><span></span><span><b style="color:#ff5a3c">أحمر</b> السلك اللي اخترته · <b style="color:#ffb547">برتقالي</b> باقي الدائرة · <b style="color:#2fe08f">أخضر متقطع</b> العبور خلال قطعة (كونتاكت، فيوز، ملف)' +
+      (CIRC.capped ? ' · الدائرة كبيرة، تم عرض أول 300 سلك' : '') + '. التتبّع يوقف عند خطوط التغذية العامة (PE، 0V، 24V).</span></div>';
+    sheet.innerHTML = h; sheet.classList.add('on');
+    sheet.scrollTop = 0;
+    if (here === 0) toast('ماكو أجزاء من الدائرة بهاي الصفحة');
+  }
+  function circBBox(p) {
+    var b = [1e9, 1e9, -1e9, -1e9];
+    Object.keys(CIRC.nets[p]).forEach(function (k) { var x = NETS[p][+k].b; b = [Math.min(b[0], x[0]), Math.min(b[1], x[1]), Math.max(b[2], x[2]), Math.max(b[3], x[3])]; });
+    return b;
+  }
+  function focusCirc(p) {
+    var b = circBBox(p), k = kx(), W = st.clientWidth, H = st.clientHeight;
+    var bw = Math.max(60, b[2] - b[0]) * k, bh = Math.max(60, b[3] - b[1]) * k;
+    var s = Math.max(S.fit, Math.min(S.fit * 3, Math.min(W * .9 / bw, H * .8 / bh)));
+    focus((b[0] + b[2]) / 2 / PW, (b[1] + b[3]) / 2 / PH, s / S.fit, true);
+  }
+  function startCircuit() {
+    if (sel == null) return;
+    CIRC = buildCircuit(cur, sel); drawSel(); focusCirc(cur);
+    toast('الدائرة: ' + CIRC.order.length + ' سلك على ' + CIRC.pages.length + ' صفحة');
+  }
+
   function focusNet(i) {
     var n = NETS[cur][i], b = n.b, k = kx(), W = st.clientWidth, H = st.clientHeight;
     var bw = Math.max(40, b[2] - b[0]) * k, bh = Math.max(40, b[3] - b[1]) * k;
@@ -413,7 +526,9 @@
     if ((b = t.closest('.opt'))) { quizClick(b); return; }
     if ((b = t.closest('[data-sug]'))) { $('tq').value = b.getAttribute('data-sug'); renderTrace($('tq').value); return; }
     if ((b = t.closest('.node-h'))) { b.closest('.node').classList.toggle('open'); return; }
-    if (t.closest('#selclr')) { sel = null; drawSel(); return; }
+    if (t.closest('#selclr')) { sel = null; CIRC = null; drawSel(); return; }
+    if (t.closest('#circBtn')) { startCircuit(); return; }
+    if ((b = t.closest('[data-cpage]'))) { var cp = +b.getAttribute('data-cpage'); if (cp === cur) { focusCirc(cp); return; } openP(cp, null, null, null, function () { drawSel(); focusCirc(cp); }); return; }
     if (t.closest('#vclose')) { closeV(); return; }
     if (t.closest('#vnext')) { step(1); return; }
     if (t.closest('#vprev')) { step(-1); return; }
@@ -433,7 +548,7 @@
   $('tq').addEventListener('input', function () { renderTrace(this.value); });
 
   function usePack(p) {
-    D = p || null; PT = {}; NETS = {};
+    D = p || null; PT = {}; NETS = {}; HOPS = {}; CIRC = null;
     if (D) {
       D.pages.forEach(function (x) { PT[x.n] = x; });
       NETS = D.nets || {};
