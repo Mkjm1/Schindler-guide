@@ -53,12 +53,19 @@
   function vbtnArr(v, cls) { return vbtn(v[0], v[1], v[2], v[3], v[4], cls); }
 
   /* ---------------- render: diagram selector ---------------- */
-  function renderSelector(ids, curId) {
-    var s = $('dsel');
-    if (!ids.length) { s.innerHTML = '<option>ماكو مخططات بعد</option>'; s.disabled = true; return; }
-    s.disabled = false;
-    s.innerHTML = ids.map(function (id) { return '<option value="' + esc(id) + '"' + (id === curId ? ' selected' : '') + '>' + esc(titles[id] || id) + '</option>'; }).join('') +
-      '<option value="__del">🗑 حذف المخطط الحالي من هذا الجهاز</option>';
+  function renderSelector() {
+    var s = $('dsel'), ids = ROWS.map(function (r) { return r.id; });
+    s.classList.toggle('hidden', !ids.length);
+    $('addBtn').classList.toggle('hidden', !(ME && ME.is_admin));
+    s.innerHTML = ids.map(function (id) { return '<option value="' + esc(id) + '"' + (D && id === D.id ? ' selected' : '') + '>' + esc(titles[id] || id) + '</option>'; }).join('');
+  }
+  function renderAcct() {
+    var a = $('acct'), h = '';
+    if (!SB) h = '<span class="chip">ما گدرت أوصل للسيرفر. تأكد من الإنترنت.</span>';
+    else if (!USER) h = '<button type="button" class="view" id="gLogin">' + GICON + 'تسجيل الدخول بـ Google</button>';
+    else h = '<span class="chip">' + (ME && ME.avatar ? '<img src="' + esc(ME.avatar) + '" alt="" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-left:6px">' : '') +
+      esc((ME && ME.name) || USER.email) + (ME && ME.is_admin ? ' · مدير' : '') + '</span><button type="button" class="view ghost" id="logout">خروج</button>';
+    a.innerHTML = h;
   }
 
   /* ---------------- render: everything for the current pack ---------------- */
@@ -81,10 +88,8 @@
   }
 
   function renderStart() {
-    var h = '';
-    if (!D) {
-      h += '<div class="card empty"><div class="big">📐</div><h3>ما مضاف أي مخطط بعد</h3><p class="sub">اضغط «إضافة مخطط» واختار ملف الحزمة (.json) اللي طلع من أداة <code>build_pack.py</code>. المخطط ينحفظ على جهازك بس، ومحد غيرك يشوفه.</p><button type="button" class="view" id="addBtn2">＋ إضافة مخطط</button></div>';
-    } else if (D.info) {
+    var h = gate();
+    if (D && D.info) {
       h += '<h2>' + esc(D.title) + '</h2><p class="sub">' + esc(D.subtitle || '') + '</p><div class="card"><table>' +
         D.info.map(function (r) { return '<tr><td style="color:var(--mut)">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table></div>';
     }
@@ -100,7 +105,6 @@
         D.power.map(function (n) { return node('', n.h, n.b, n.v); }).join('') + '</div>';
     }
     $('start').innerHTML = h;
-    var a2 = $('addBtn2'); if (a2) a2.onclick = function () { $('addFile').click(); };
   }
 
   function node(tp, head, body, views) {
@@ -416,74 +420,154 @@
   $('dq').addEventListener('input', function () { renderDict(this.value); });
   $('tq').addEventListener('input', function () { renderTrace(this.value); });
 
-  /* ---------------- loading packs ---------------- */
   function usePack(p) {
-    D = p; PT = {}; NETS = {};
-    if (p) {
-      p.pages.forEach(function (x) { PT[x.n] = x; });
-      NETS = p.nets || {};
-      PW = p.pageSize ? p.pageSize[0] : 1190.55; PH = p.pageSize ? p.pageSize[1] : 841.89;
-      COLX = p.cols || [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { return PW * (0.0487 + (i + 0.5) * 0.1185); });
-      try { localStorage.setItem('sg-cur', p.id); } catch (e) {}
+    D = p || null; PT = {}; NETS = {};
+    if (D) {
+      D.pages.forEach(function (x) { PT[x.n] = x; });
+      NETS = D.nets || {};
+      PW = D.pageSize ? D.pageSize[0] : 1190.55; PH = D.pageSize ? D.pageSize[1] : 841.89;
+      COLX = D.cols || [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { return PW * (0.0487 + (i + 0.5) * 0.1185); });
+      try { localStorage.setItem('sg-cur', D.id); } catch (e) {}
     }
     buildIndex(); renderAll();
   }
-  function validate(p) {
-    if (!p || p.format !== 'schindler-guide-pack' || !p.id || !p.pages) throw new Error('هذا الملف مو حزمة مخطط صالحة. سوّيه بأداة build_pack.py');
-    return p;
+
+  /* ---------------- Supabase: login, approval, diagrams ---------------- */
+  var GICON = '<svg viewBox="0 0 24 24" style="width:16px;height:16px"><path fill="#fff" stroke="none" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14zM12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z"/></svg>';
+  var SB = null, USER = null, ME = null, ROWS = [];
+  try { if (window.supabase && window.CFG) SB = window.supabase.createClient(CFG.url, CFG.key); } catch (e) { SB = null; }
+
+  function gate() {
+    /* what the start tab shows above the general guide */
+    var h = '';
+    if (!SB) return '<div class="card warn"><h3>ما متصل بالسيرفر</h3>تأكد من الإنترنت وحدّث الصفحة. المخططات اللي فتحتها قبل تبقى تشتغل من ذاكرة الجهاز.</div>';
+    if (!USER) return '<div class="card empty"><div class="big">🔐</div><h3>المخططات محمية</h3><p class="sub">سجّل دخول بحساب Gmail، وبعد ما يوافق المدير على طلبك تطلعلك المخططات.</p><button type="button" class="view" id="gLogin2">' + GICON + 'تسجيل الدخول بـ Google</button></div>';
+    if (!ME || ME.status === 'pending') return '<div class="card warn"><h3>⏳ طلبك وصل للمدير</h3>سجلت دخول باسم <code>' + esc(USER.email) + '</code>. أول ما يوافق المدير تطلعلك المخططات. حدّث الصفحة بعدين.</div>';
+    if (ME.status === 'rejected') return '<div class="card warn"><h3>ما عندك صلاحية</h3>المدير ما وافق على هذا الحساب. إذا تعتقد هذا غلط، تواصل وياه.</div>';
+    if (!ROWS.length) h += '<div class="card"><h3>ماكو مخططات بعد</h3>' + (ME.is_admin ? 'اضغط «رفع مخطط» واختار ملف الحزمة (.json) اللي يطلع من أداة <code>build_pack.py</code>.' : 'المدير بعده ما رفع أي مخطط.') + '</div>';
+    return h;
   }
-  function refresh(selectId) {
-    return listPacks().then(function (ids) {
-      var jobs = ids.filter(function (id) { return !titles[id]; }).map(function (id) { return getPack(id).then(function (p) { if (p) titles[id] = p.title; }); });
-      return Promise.all(jobs).then(function () {
-        var want = selectId; if (!want) { try { want = localStorage.getItem('sg-cur'); } catch (e) {} }
-        if (ids.indexOf(want) < 0) want = ids[0];
-        renderSelector(ids, want);
-        if (!want) { usePack(null); return; }
-        if (D && D.id === want) { renderAll(); return; }
-        setLoading(true);
-        return getPack(want).then(function (p) { usePack(p); setLoading(false); });
-      });
+
+  function adminPanel() {
+    if (!ME || !ME.is_admin) return Promise.resolve('');
+    return SB.from('profiles').select('id,email,name,status,created_at').order('created_at', { ascending: false }).then(function (r) {
+      var L = (r.data || []).filter(function (u) { return u.id !== ME.id; });
+      var pend = L.filter(function (u) { return u.status === 'pending'; }), rest = L.filter(function (u) { return u.status !== 'pending'; });
+      var row = function (u, btns) { return '<div class="pcard"><div class="tx"><b>' + esc(u.name || u.email) + '</b><small>' + esc(u.email) + '</small></div>' + btns + '</div>'; };
+      var h = '<h2>لوحة المدير</h2><div class="card hl"><h3>طلبات الدخول (' + pend.length + ')</h3>' +
+        (pend.length ? pend.map(function (u) { return row(u, '<button type="button" class="view" data-approve="' + u.id + '">موافقة</button><button type="button" class="view ghost" data-reject="' + u.id + '">رفض</button>'); }).join('') : '<p class="sub" style="margin:0">ماكو طلبات جديدة.</p>') + '</div>';
+      if (rest.length) h += '<div class="card"><h3>المستخدمين</h3>' + rest.map(function (u) {
+        return row(u, u.status === 'approved' ? '<span class="chip" style="color:var(--grn)">مسموح</span><button type="button" class="view ghost" data-reject="' + u.id + '">سحب</button>' : '<span class="chip">مرفوض</span><button type="button" class="view ghost" data-approve="' + u.id + '">موافقة</button>');
+      }).join('') + '</div>';
+      if (ROWS.length) h += '<div class="card"><h3>المخططات على السيرفر</h3>' + ROWS.map(function (d) {
+        return row({ name: d.title, email: d.id + ' · ' + new Date(d.updated_at).toLocaleDateString('ar-IQ') }, '<button type="button" class="view ghost" data-deldiag="' + esc(d.id) + '">حذف</button>');
+      }).join('') + '<p class="sub" style="margin:6px 0 0">لتحديث مخطط، ارفع حزمته من جديد بنفس الـ id.</p></div>';
+      return h;
     });
   }
-  /* optional: packs hosted with the site (packs/index.json lists file names) */
-  function loadHosted() {
-    if (!window.fetch || location.protocol === 'file:') return Promise.resolve();
-    return fetch('packs/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : []; }).then(function (list) {
-      return Promise.all((list || []).map(function (f) {
-        return fetch('packs/' + f).then(function (r) { return r.json(); }).then(function (p) {
-          validate(p); return getPack(p.id).then(function (old) { if (!old || old.version !== p.version || old.updated !== p.updated) return putPack(p); });
-        }).catch(function () {});
-      }));
+  function refreshStart() {
+    renderStart();
+    adminPanel().then(function (h) { if (h) $('start').insertAdjacentHTML('afterbegin', h); });
+  }
+
+  function loadMe() {
+    if (!SB) return Promise.resolve();
+    return SB.auth.getSession().then(function (r) {
+      USER = r.data && r.data.session ? r.data.session.user : null; ME = null;
+      if (!USER) return;
+      var get = function () { return SB.from('profiles').select('*').eq('id', USER.id).maybeSingle(); };
+      return get().then(function (p) {
+        if (p.data) { ME = p.data; return; }
+        return new Promise(function (ok) { setTimeout(ok, 800); }).then(get).then(function (p2) { ME = p2.data; });
+      });
     }).catch(function () {});
   }
+  function loadRows() {
+    ROWS = [];
+    if (!SB || !ME || ME.status !== 'approved') return Promise.resolve();
+    return SB.from('diagrams').select('id,title,subtitle,path,updated_at').order('title').then(function (r) {
+      ROWS = r.data || []; ROWS.forEach(function (d) { titles[d.id] = d.title; });
+    });
+  }
+  function openDiagram(id) {
+    var row = ROWS.filter(function (r) { return r.id === id; })[0];
+    if (!row) { usePack(null); return Promise.resolve(); }
+    return getPack(id).then(function (cached) {
+      if (cached && cached._updated === row.updated_at) { usePack(cached); return; }
+      setLoading(true, 'جاري تنزيل المخطط…');
+      return SB.storage.from('packs').download(row.path).then(function (r) {
+        if (r.error) throw r.error;
+        return r.data.text();
+      }).then(function (txt) {
+        var p = validate(JSON.parse(txt)); p._updated = row.updated_at;
+        return putPack(p).catch(function () {}).then(function () { usePack(p); });
+      }).catch(function (e) {
+        if (cached) { usePack(cached); return; }
+        toastMain('ما گدرت أنزّل المخطط: ' + (e && e.message ? e.message : ''));
+      }).then(function () { setLoading(false); });
+    });
+  }
+  function boot() {
+    return loadMe().then(loadRows).then(function () {
+      renderAcct();
+      var want = null; try { want = localStorage.getItem('sg-cur'); } catch (e) {}
+      if (!ROWS.some(function (r) { return r.id === want; })) want = ROWS.length ? ROWS[0].id : null;
+      if (want) return openDiagram(want);
+      if (!SB || (!USER)) {
+        /* offline / not reachable: still allow diagrams cached on this device for a previously approved user */
+        return listPacks().then(function (ids) {
+          if (SB && !USER) { usePack(null); return; }
+          if (!ids.length) { usePack(null); return; }
+          return getPack(ids[0]).then(usePack);
+        });
+      }
+      usePack(null);
+    }).then(function () { renderSelector(); refreshStart(); });
+  }
+  function validate(p) {
+    if (!p || p.format !== 'schindler-guide-pack' || !p.id || !p.pages) throw new Error('هذا الملف مو حزمة مخطط صالحة. سوّيه بأداة build_pack.py');
+    if (!/^[A-Za-z0-9_\-]+$/.test(p.id)) throw new Error('الـ id لازم يكون حروف إنكليزية وأرقام بس');
+    return p;
+  }
+
+  /* admin: upload a pack */
   $('addFile').addEventListener('change', function () {
-    var f = this.files && this.files[0]; if (!f) return;
-    setLoading(true, 'جاري إضافة المخطط…');
-    var rd = new FileReader();
-    rd.onload = function () {
-      var p;
-      try { p = validate(JSON.parse(rd.result)); } catch (e) { setLoading(false); toastMain(e.message || 'ملف غير صالح'); return; }
-      titles[p.id] = p.title;
-      putPack(p).then(function () { D = null; return refresh(p.id); }).then(function () { setLoading(false); showTab('start'); })
-        .catch(function () { setLoading(false); toastMain('ما گدرت أحفظ المخطط. يمكن مساحة المتصفح ما تكفي.'); });
-    };
-    rd.onerror = function () { setLoading(false); toastMain('ما گدرت أقرا الملف'); };
-    rd.readAsText(f);
-    this.value = '';
+    var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+    setLoading(true, 'جاري رفع المخطط…');
+    f.text().then(function (txt) {
+      var p = validate(JSON.parse(txt)), path = p.id + '.json';
+      return SB.storage.from('packs').upload(path, f, { upsert: true, contentType: 'application/json' }).then(function (r) {
+        if (r.error) throw r.error;
+        return SB.from('diagrams').upsert({ id: p.id, title: p.title, subtitle: p.subtitle || '', path: path, size: f.size, updated_at: new Date().toISOString(), uploaded_by: USER.id });
+      }).then(function (r) { if (r.error) throw r.error; try { localStorage.setItem('sg-cur', p.id); } catch (e) {} });
+    }).then(function () { setLoading(false); return boot(); }).then(function () { showTab('start'); })
+      .catch(function (e) { setLoading(false); toastMain('ما گدرت أرفع المخطط: ' + (e && e.message ? e.message : e)); });
   });
   $('dsel').addEventListener('change', function () {
-    var v = this.value;
-    if (v === '__del') {
-      if (D && confirm('تحذف «' + D.title + '» من هذا الجهاز؟ تكدر ترجع تضيفه من ملف الحزمة.')) {
-        var id = D.id; delete titles[id]; D = null;
-        try { localStorage.removeItem('sg-cur'); } catch (e) {}
-        delPack(id).then(function () { refresh(); });
-      } else renderSelector(Object.keys(titles), D && D.id);
+    var v = this.value; try { localStorage.setItem('sg-cur', v); } catch (e) {}
+    openDiagram(v).then(function () { renderSelector(); refreshStart(); });
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target, b;
+    if (t.closest('#gLogin') || t.closest('#gLogin2')) {
+      SB.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }).then(function (r) { if (r.error) toastMain(r.error.message); });
       return;
     }
-    D = null; refresh(v);
+    if (t.closest('#logout')) { SB.auth.signOut().then(function () { return listPacks(); }).then(function (ids) { return Promise.all((ids || []).map(delPack)); }).then(function () { D = null; return boot(); }); return; }
+    if ((b = t.closest('[data-approve]')) || (b = t.closest('[data-reject]'))) {
+      var ok = b.hasAttribute('data-approve'), id = b.getAttribute(ok ? 'data-approve' : 'data-reject');
+      SB.from('profiles').update({ status: ok ? 'approved' : 'rejected' }).eq('id', id).then(function (r) { if (r.error) toastMain(r.error.message); refreshStart(); });
+      return;
+    }
+    if ((b = t.closest('[data-deldiag]'))) {
+      var did = b.getAttribute('data-deldiag');
+      if (!confirm('تحذف المخطط «' + (titles[did] || did) + '» من السيرفر؟ محد راح يگدر يشوفه بعدها.')) return;
+      var row = ROWS.filter(function (r) { return r.id === did; })[0];
+      SB.storage.from('packs').remove([row ? row.path : did + '.json']).then(function () { return SB.from('diagrams').delete().eq('id', did); })
+        .then(function () { return delPack(did); }).then(function () { D = null; return boot(); });
+    }
   });
+  if (SB) SB.auth.onAuthStateChange(function (ev) { if (ev === 'SIGNED_IN' || ev === 'SIGNED_OUT') { if (ev === 'SIGNED_OUT') D = null; boot(); } });
 
-  dbOpen().then(loadHosted).then(function () { return refresh(); }).catch(function () { usePack(null); });
+  dbOpen().then(boot).catch(function () { usePack(null); renderAcct(); });
 })();

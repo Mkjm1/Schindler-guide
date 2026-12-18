@@ -15,10 +15,11 @@
 <div class="hero">
   <span class="badge"><i></i> <span id="hbadge">دليل مخططات المصاعد</span></span>
   <h1>دليل قراءة <span>المخطط الكهربائي</span></h1>
-  <p id="hsub">اختار مخطط، أو ضيف مخطط جديد. اضغط على أي موضوع أو عطل حتى تطلعلك صفحة المخطط نفسها، واضغط على أي خط حتى تتبّعه.</p>
+  <p id="hsub">سجّل دخول، واختار المخطط. اضغط على أي موضوع أو عطل حتى تطلعلك صفحة المخطط نفسها، واضغط على أي خط حتى تتبّعه.</p>
+  <div class="dsel" id="acct"></div>
   <div class="dsel">
-    <select id="dsel" aria-label="اختيار المخطط"></select>
-    <button type="button" class="view" id="addBtn">＋ إضافة مخطط</button>
+    <select id="dsel" aria-label="اختيار المخطط" class="hidden"></select>
+    <button type="button" class="view hidden" id="addBtn">⬆ رفع مخطط</button>
     <input type="file" id="addFile" accept=".json,application/json" class="hidden">
   </div>
   <div class="stats" id="stats"></div>
@@ -111,6 +112,8 @@
 </div>
 <div class="loading" id="loading">جاري تحميل المخطط…</div>
 
+<script src="assets/supabase.js"></script>
+<script src="assets/config.js"></script>
 <script src="assets/data.js"></script>
 <script src="assets/app.js"></script>
 </body>

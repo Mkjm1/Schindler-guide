@@ -9,17 +9,26 @@
 - خطوات تتبّع الأعطال الشائعة، وقاموس الرموز، وطريقة قراءة الأسماء، واختبار قصير.
 - **يدعم أكثر من مخطط:** كل مخطط عبارة عن «حزمة» تنضاف من داخل الموقع.
 
-## ليش المخططات مو موجودة بالمستودع؟
+## حماية المخططات (Supabase)
 
-المخططات ملك شركة INVENTIO/شندلر، ومكتوب عليها إنه ممنوع نسخها أو نشرها. هذا المستودع عام، فالموقع ينرفع بدون مخططات.
-كل شخص يضيف حزمة المخطط على جهازه من زر **«إضافة مخطط»**. الحزمة تنحفظ داخل المتصفح على نفس الجهاز بس، وما تطلع لأي مكان.
+المخططات ملك شندلر، فما تنرفع على GitHub. تنخزن على Supabase بمخزن خاص (bucket اسمه `packs`)، ومحمية بقواعد RLS:
 
-## تشغيل الموقع
+- الموظف يسجل دخول بحساب Google، ويصير طلبه «بانتظار الموافقة».
+- المدير (`mkjm774@gmail.com`) يشوف الطلبات بلوحة المدير بالصفحة الرئيسية، ويوافق أو يرفض أو يسحب الصلاحية.
+- بس الحسابات الموافق عليها تگدر تنزّل المخططات. ورفع المخططات وحذفها للمدير بس.
+- المخطط ينحفظ بذاكرة الجهاز حتى يفتح بسرعة، وينمسح لمن المستخدم يسوي «خروج».
 
-افتح الموقع من رابط GitHub Pages:
-`https://mkjm1.github.io/Schindler-guide/`
+مفتاح Supabase الموجود بـ `assets/config.js` مفتاح عام (publishable) ومسموح يكون بالكود، لأن الحماية بقواعد قاعدة البيانات.
 
-> لا تفتح ملف `index.html` من داخل واتساب أو تيليگرام أو مدير الملفات، لأن هذولة يعرضون الصفحة بدون JavaScript، فالأزرار ما تشتغل. افتح الرابط بمتصفح Chrome أو Safari.
+### تفعيل الدخول بـ Google (مرة وحدة)
+
+١. بـ [Google Cloud Console](https://console.cloud.google.com/apis/credentials): سوّي OAuth client من نوع **Web application**.
+   - Authorized JavaScript origins: `https://mkjm1.github.io`
+   - Authorized redirect URIs: `https://pjvoaqjvuwnigmuaised.supabase.co/auth/v1/callback`
+٢. بـ Supabase: Authentication ← Sign In / Providers ← Google: فعّله، والصق Client ID و Client Secret.
+٣. بـ Supabase: Authentication ← URL Configuration:
+   - Site URL: `https://mkjm1.github.io/Schindler-guide/`
+   - Redirect URLs: ضيف نفس الرابط.
 
 ## إضافة مخطط جديد
 
@@ -41,19 +50,17 @@ python tools/build_pack.py المخطط.pdf --id L1 --title "مصعد L1" --subt
 
 الحزمة تطلع بمجلد `packs/` (مثلاً `packs/L1.json`).
 
-٣. افتح الموقع، اضغط **«إضافة مخطط»**، واختار ملف الحزمة. تكدر تبدل بين المخططات من القائمة فوك.
-
-## إذا صار المستودع خاص (Private)
-
-إذا خليت المستودع خاص، تكدر ترفع الحزم ويه الموقع حتى تنحمل تلقائياً:
-ارفع ملفات `packs/*.json` واعمل `packs/index.json` بيه أسماء الملفات (شوف `packs/index.example.json`)، واحذف سطر `packs/*.json` من `.gitignore`.
+٣. سجّل دخول بحساب المدير، واضغط **«رفع مخطط»**، واختار ملف الحزمة. يطلع لكل الموظفين الموافق عليهم، ويبدلون بين المخططات من القائمة فوك.
+   لتحديث مخطط، ارفع حزمته من جديد بنفس الـ `--id`.
 
 ## هيكل المشروع
 
 ```
 index.html            الصفحة الرئيسية
 assets/app.css        التصميم
-assets/app.js         منطق الموقع: الحزم، العارض، التتبّع
+assets/app.js         منطق الموقع: الدخول، الحزم، العارض، التتبّع
+assets/config.js      رابط ومفتاح Supabase
+assets/supabase.js    مكتبة Supabase (نسخة محلية حتى ما تعتمد على CDN)
 assets/data.js        المحتوى العام لكل المخططات (القاموس، الرموز، الاختبار)
 content/L2.json       المحتوى العربي الخاص بمخطط L2
 tools/build_pack.py   أداة تحويل PDF إلى حزمة
