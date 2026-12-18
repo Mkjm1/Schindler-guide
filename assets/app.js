@@ -95,6 +95,15 @@
 
   function renderStart() {
     var h = D ? '' : gate();
+    if (ROWS.length) {
+      h += '<h2>المخططات</h2><p class="sub">اختار المخطط اللي تريد تشتغل عليه. كل الميزات (الصفحات، التتبّع، الأمان، الأعطال) تتبع المخطط المختار.</p>' +
+        ROWS.map(function (r) {
+          var on = D && D.id === r.id;
+          return '<button type="button" class="pcard diag' + (on ? ' on' : '') + '" data-diag="' + esc(r.id) + '" style="width:100%;font:inherit;color:inherit;text-align:right;cursor:pointer">' +
+            '<span style="font-size:26px">📐</span><span class="tx"><b>' + esc(r.title) + '</b><small>' + esc(r.subtitle || '') + '</small></span>' +
+            (on ? '<span class="chip" style="color:var(--grn)">مفتوح</span>' : '<span class="view">فتح</span>') + '</button>';
+        }).join('');
+    }
     h += '<h2>3 مفاتيح تفتح أي صفحة</h2><p class="sub">إذا فهمت هاي الثلاثة، تقرا المخطط بدون ما تدوخ.</p><div class="grid3">' +
       GUIDE.keys.map(function (k) { return '<div class="key"><div class="big">' + esc(k[0]) + '</div><b>' + esc(k[1]) + '</b><p>' + esc(k[2]) + '</p></div>'; }).join('') + '</div>';
     h += '<div class="card"><h3>رموز الأماكن</h3><div class="chips">' + GUIDE.places.map(function (p) { return '<span class="chip"><code>' + esc(p[0]) + '</code> ' + esc(p[1]) + '</span>'; }).join('') + '</div></div>';
@@ -447,7 +456,7 @@
     if (!USER) return '<div class="card empty"><div class="big">🔐</div><h3>المخططات محمية</h3><p class="sub">سجّل دخول بحساب Gmail، وبعد ما يوافق المدير على طلبك تطلعلك المخططات.</p><button type="button" class="view" id="gLogin2">' + GICON + 'دخول بـ Google</button></div>';
     if (!ME || ME.status === 'pending') return '<div class="card warn"><h3>⏳ طلبك وصل للمدير</h3>سجلت دخول باسم <code>' + esc(USER.email) + '</code>. أول ما يوافق المدير تطلعلك المخططات. حدّث الصفحة بعدين.</div>';
     if (ME.status === 'rejected') return '<div class="card warn"><h3>ما عندك صلاحية</h3>المدير ما وافق على هذا الحساب. إذا تعتقد هذا غلط، تواصل وياه.</div>';
-    if (!ROWS.length) h += '<div class="card"><h3>ماكو مخططات بعد</h3>' + (ME.is_admin ? 'اضغط «رفع مخطط» واختار ملف الحزمة (.json) اللي يطلع من أداة <code>build_pack.py</code>.' : 'المدير بعده ما رفع أي مخطط.') + '</div>';
+    if (!ROWS.length) h += '<div class="card"><h3>ماكو مخططات بعد</h3>' + (ME.is_admin ? 'اضغط «⬆ رفع مخطط» واختار ملف الـ PDF مال المخطط، والموقع يجهّزه تلقائياً.' : 'المدير بعده ما رفع أي مخطط.') + '</div>';
     return h;
   }
 
@@ -538,17 +547,66 @@
   }
 
   /* admin: upload a pack */
+  /* admin: upload a PDF (converted here in the browser) or a ready pack (.json) */
+  function uploadPack(p) {
+    var path = p.id + '.json', blob = new Blob([JSON.stringify(p)], { type: 'application/json' });
+    setLoading(true, 'جاري رفع المخطط للسيرفر… (' + (blob.size / 1048576).toFixed(1) + ' MB)');
+    return SB.storage.from('packs').upload(path, blob, { upsert: true, contentType: 'application/json' }).then(function (r) {
+      if (r.error) throw r.error;
+      return SB.from('diagrams').upsert({ id: p.id, title: p.title, subtitle: p.subtitle || '', path: path, size: blob.size, updated_at: new Date().toISOString(), uploaded_by: USER.id });
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      try { localStorage.setItem('sg-cur', p.id); } catch (e) {}
+      return delPack(p.id).catch(function () {});
+    }).then(function () { setLoading(false); D = null; return boot(); }).then(function () { showTab('start'); })
+      .catch(function (e) { setLoading(false); toastMain('ما گدرت أرفع المخطط: ' + (e && e.message ? e.message : e)); });
+  }
+  function loadScript(src) {
+    return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { bad(new Error('ما گدرت أحمّل ' + src)); }; document.head.appendChild(s); });
+  }
+  var pendingPdf = null;
+  function openUpModal(file) {
+    pendingPdf = file;
+    var base = file.name.replace(/\.pdf$/i, '').replace(/[_\-]+/g, ' ').trim();
+    $('upTitle').value = /[\u0600-\u06FF]/.test(base) ? base : '';
+    $('upSub').value = '';
+    $('upTarget').innerHTML = '<option value="">مخطط جديد</option>' + ROWS.map(function (r) { return '<option value="' + esc(r.id) + '">استبدال: ' + esc(r.title) + '</option>'; }).join('');
+    $('upFile').textContent = file.name + ' · ' + (file.size / 1048576).toFixed(1) + ' MB';
+    $('upModal').classList.add('on');
+  }
+  $('upTarget').addEventListener('change', function () {
+    var r = ROWS.filter(function (x) { return x.id === this.value; }, this)[0];
+    if (r) { $('upTitle').value = r.title; $('upSub').value = r.subtitle || ''; }
+  });
+  function convertPdf() {
+    var f = pendingPdf, title = $('upTitle').value.trim() || ('مخطط ' + new Date().toLocaleDateString('ar-IQ')), target = $('upTarget').value;
+    var id = target || ('d' + Date.now().toString(36));
+    $('upModal').classList.remove('on');
+    setLoading(true, 'جاري تجهيز قارئ PDF…');
+    var ready = window.pdfjsLib ? Promise.resolve() : loadScript('assets/pdf.min.js?v=202612190021');
+    ready.then(function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'assets/pdf.worker.min.js?v=202612190021';
+      return f.arrayBuffer();
+    }).then(function (buf) {
+      return PdfPack.convert(window.pdfjsLib, new Uint8Array(buf), { id: id, title: title, subtitle: $('upSub').value.trim(), render: true, template: window.SC_TEMPLATE },
+        function (n, N) { setLoading(true, 'جاري قراءة المخطط: صفحة ' + n + ' من ' + N + '…'); });
+    }).then(function (p) {
+      if (!p.pages.length) throw new Error('ما لگيت صفحات بيها رسم بهذا الملف');
+      return uploadPack(p);
+    }).catch(function (e) { setLoading(false); toastMain('ما گدرت أقرا ملف الـ PDF: ' + (e && e.message ? e.message : e)); });
+  }
   $('addFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
-    setLoading(true, 'جاري رفع المخطط…');
-    f.text().then(function (txt) {
-      var p = validate(JSON.parse(txt)), path = p.id + '.json';
-      return SB.storage.from('packs').upload(path, f, { upsert: true, contentType: 'application/json' }).then(function (r) {
-        if (r.error) throw r.error;
-        return SB.from('diagrams').upsert({ id: p.id, title: p.title, subtitle: p.subtitle || '', path: path, size: f.size, updated_at: new Date().toISOString(), uploaded_by: USER.id });
-      }).then(function (r) { if (r.error) throw r.error; try { localStorage.setItem('sg-cur', p.id); } catch (e) {} });
-    }).then(function () { setLoading(false); return boot(); }).then(function () { showTab('start'); })
-      .catch(function (e) { setLoading(false); toastMain('ما گدرت أرفع المخطط: ' + (e && e.message ? e.message : e)); });
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { openUpModal(f); return; }
+    setLoading(true, 'جاري قراءة الملف…');
+    f.text().then(function (txt) { return uploadPack(validate(JSON.parse(txt))); })
+      .catch(function (e) { setLoading(false); toastMain('هذا الملف مو مخطط PDF ولا حزمة صالحة: ' + (e && e.message ? e.message : e)); });
+  });
+  document.addEventListener('click', function (e) {
+    var dg = e.target.closest('[data-diag]');
+    if (dg) { var id = dg.getAttribute('data-diag'); try { localStorage.setItem('sg-cur', id); } catch (x) {} openDiagram(id).then(function () { renderSelector(); refreshStart(); window.scrollTo(0, 0); }); return; }
+    if (e.target.closest('#upGo')) convertPdf();
+    else if (e.target.closest('#upCancel')) { $('upModal').classList.remove('on'); pendingPdf = null; }
   });
   $('dsel').addEventListener('change', function () {
     var v = this.value; try { localStorage.setItem('sg-cur', v); } catch (e) {}

@@ -183,3 +183,10 @@ button.pitem{border:1px solid var(--line)}
 .tb .n{background:var(--red);color:#fff;border-radius:10px;padding:0 6px;margin-right:4px;font-size:11px}
 .lock:empty{display:none}
 .hero{padding-top:14px}
+
+.modal{position:fixed;top:0;left:0;right:0;bottom:0;background:#05070fcc;z-index:150;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.modal .card{width:100%;max-width:460px;margin:0}
+.fl{display:block;font-size:13px;color:var(--mut);margin:10px 0}
+.fl input,.fl select{display:block;width:100%;margin-top:4px;background:#0e1530;border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:10px 12px;font:inherit}
+.loading{text-align:center;padding:20px}

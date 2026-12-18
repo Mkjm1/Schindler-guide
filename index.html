@@ -7,7 +7,7 @@
 <title>دليل مخططات المصاعد</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=202612190015">
+<link rel="stylesheet" href="assets/app.css?v=202612190021">
 </head>
 <body>
 <noscript><div style="padding:30px;text-align:center;color:#fff">هذا الدليل يحتاج JavaScript. افتحه بمتصفح (Chrome أو Safari)، مو من داخل واتساب أو تيليگرام أو مدير الملفات.</div></noscript>
@@ -17,7 +17,7 @@
   <select id="dsel" aria-label="اختيار المخطط" class="hidden"></select>
   <button type="button" class="tb hidden" id="adminBtn">لوحة المدير</button>
   <button type="button" class="tb hidden" id="addBtn">⬆ رفع مخطط</button>
-  <input type="file" id="addFile" accept=".json,application/json" class="hidden">
+  <input type="file" id="addFile" accept=".pdf,application/pdf,.json,application/json" class="hidden">
 </div>
 
 <div class="hero">
@@ -118,10 +118,23 @@
   </div>
 </div>
 <div class="loading" id="loading">جاري تحميل المخطط…</div>
+<div class="modal" id="upModal">
+  <div class="card">
+    <h3>رفع مخطط جديد</h3>
+    <p class="sub" id="upFile" style="direction:ltr;text-align:right"></p>
+    <label class="fl">اسم المخطط<input id="upTitle" placeholder="مثال: مصعد L1 – بناية الكرادة"></label>
+    <label class="fl">وصف قصير (اختياري)<input id="upSub" placeholder="مثال: MRL، 10 طوابق"></label>
+    <label class="fl">ينضاف كـ<select id="upTarget"></select></label>
+    <p class="sub" style="font-size:13px">الموقع يقرا الـ PDF على جهازك: يطلّع صور الصفحات، وعناوينها، والأسلاك للتتبّع، ويطبّق الشرح العربي إذا المخطط من نظام SC. ياخذ دقيقة أو دقيقتين، خلي الصفحة مفتوحة.</p>
+    <div style="display:flex;gap:8px;justify-content:flex-start"><button type="button" class="view" id="upGo">ابدأ</button><button type="button" class="view ghost" id="upCancel">إلغاء</button></div>
+  </div>
+</div>
 
-<script src="assets/supabase.js?v=202612190015"></script>
-<script src="assets/config.js?v=202612190015"></script>
-<script src="assets/data.js?v=202612190015"></script>
-<script src="assets/app.js?v=202612190015"></script>
+<script src="assets/supabase.js?v=202612190021"></script>
+<script src="assets/config.js?v=202612190021"></script>
+<script src="assets/data.js?v=202612190021"></script>
+<script src="assets/sc-template.js?v=202612190021"></script>
+<script src="assets/pdfpack.js?v=202612190021"></script>
+<script src="assets/app.js?v=202612190021"></script>
 </body>
 </html>
