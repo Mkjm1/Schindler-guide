@@ -174,3 +174,12 @@ button.pitem{border:1px solid var(--line)}
 .hidden{display:none!important}
 .loading{position:fixed;top:0;left:0;right:0;bottom:0;background:#0b1020e6;z-index:200;display:none;place-items:center;color:#fff;font-weight:700}
 .loading.on{display:grid}
+
+.topbar{max-width:1000px;margin:auto;padding:12px 14px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.topbar #acct{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.topbar .chip{font-size:12.5px;display:inline-flex;align-items:center;gap:6px}
+.topbar select,.tb{background:#0e1530;border:1px solid var(--line);color:var(--txt);border-radius:20px;padding:4px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+.tb.login{background:linear-gradient(90deg,var(--red),var(--red2));border-color:transparent;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px}
+.tb .n{background:var(--red);color:#fff;border-radius:10px;padding:0 6px;margin-right:4px;font-size:11px}
+.lock:empty{display:none}
+.hero{padding-top:14px}

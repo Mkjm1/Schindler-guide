@@ -12,16 +12,18 @@
 <body>
 <noscript><div style="padding:30px;text-align:center;color:#fff">هذا الدليل يحتاج JavaScript. افتحه بمتصفح (Chrome أو Safari)، مو من داخل واتساب أو تيليگرام أو مدير الملفات.</div></noscript>
 
+<div class="topbar">
+  <span id="acct"></span>
+  <select id="dsel" aria-label="اختيار المخطط" class="hidden"></select>
+  <button type="button" class="tb hidden" id="adminBtn">لوحة المدير</button>
+  <button type="button" class="tb hidden" id="addBtn">⬆ رفع مخطط</button>
+  <input type="file" id="addFile" accept=".json,application/json" class="hidden">
+</div>
+
 <div class="hero">
-  <span class="badge"><i></i> <span id="hbadge">دليل مخططات المصاعد</span></span>
+  <span class="badge"><i></i> <span id="hbadge">مصعد MRL · نظام SC</span></span>
   <h1>دليل قراءة <span>المخطط الكهربائي</span></h1>
-  <p id="hsub">سجّل دخول، واختار المخطط. اضغط على أي موضوع أو عطل حتى تطلعلك صفحة المخطط نفسها، واضغط على أي خط حتى تتبّعه.</p>
-  <div class="dsel" id="acct"></div>
-  <div class="dsel">
-    <select id="dsel" aria-label="اختيار المخطط" class="hidden"></select>
-    <button type="button" class="view hidden" id="addBtn">⬆ رفع مخطط</button>
-    <input type="file" id="addFile" accept=".json,application/json" class="hidden">
-  </div>
+  <p id="hsub">اضغط على أي موضوع أو عطل حتى تطلعلك صفحة المخطط نفسها، وكبّرها بأصابعك.</p>
   <div class="stats" id="stats"></div>
 </div>
 
@@ -38,12 +40,14 @@
 <main>
 <section id="start" class="on"></section>
 <section id="map">
+  <div class="lock"></div>
   <h2>كل صفحات المخطط</h2>
   <p class="sub">ابحث بالموضوع أو بالمشكلة، واضغط على الصفحة حتى تفتحها.</p>
   <div class="search"><input id="mapq" type="search" placeholder="باب، فرامل، حريق، بطارية، أزرار..."><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>
   <div class="plist" id="plist"></div>
 </section>
 <section id="sk">
+  <div class="lock"></div>
   <h2>سلسلة الأمان</h2>
   <p class="sub">سلك واحد يمر على كل سويچات الأمان بالتوالي. إذا انفتح سويچ واحد، المصعد يوقف.</p>
   <div class="card hl">
@@ -57,6 +61,7 @@
   <p class="sub" id="chainNote"></p>
 </section>
 <section id="trace">
+  <div class="lock"></div>
   <h2>تتبّع الأسلاك</h2>
   <p class="sub">اختار سلك بالاسم، أو افتح أي صفحة واضغط على أي خط بيها. السلك يضوي بالكامل، ويبين وين يبدي ووين يوصل، ولأي صفحة يكمل.</p>
   <div class="card hl">
@@ -74,6 +79,7 @@
   <p class="sub" style="margin-top:12px">الأسماء مستخرجة آلياً من نص المخطط، فبعض الأسلاك بدون اسم. تقدر تتبعها بالضغط عليها مباشرة.</p>
 </section>
 <section id="fault">
+  <div class="lock"></div>
   <h2>تتبّع الأعطال</h2>
   <p class="sub">اختار العطل، وشوف الخطوات بالترتيب. كل خطوة وياها زر يفتح صفحة المخطط.</p>
   <div class="card warn"><h3>قبل أي فحص</h3>هذي خطوات تساعدك تلگه مكان العطل على المخطط، ومو بديل عن إجراءات السلامة وتعليمات شندلر الرسمية. أي شغل بالكهرباء يكون حسب إجراء القفل والتعليق (Lockout) المعتمد عندكم.</div>
@@ -85,6 +91,7 @@
   <div class="search"><input id="dq" type="search" placeholder="KTS، فرامل، باب، بطارية..."><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>
   <div class="card" style="padding:6px 12px"><table><thead><tr><th>الرمز</th><th>المعنى</th><th></th></tr></thead><tbody id="dtable"></tbody></table></div>
 </section>
+<section id="admin"></section>
 <section id="quiz">
   <h2>اختبر نفسك</h2>
   <p class="sub">أسئلة قصيرة للفني الجديد.</p>

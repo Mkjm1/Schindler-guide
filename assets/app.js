@@ -60,12 +60,13 @@
     s.innerHTML = ids.map(function (id) { return '<option value="' + esc(id) + '"' + (D && id === D.id ? ' selected' : '') + '>' + esc(titles[id] || id) + '</option>'; }).join('');
   }
   function renderAcct() {
-    var a = $('acct'), h = '';
-    if (!SB) h = '<span class="chip">ما گدرت أوصل للسيرفر. تأكد من الإنترنت.</span>';
-    else if (!USER) h = '<button type="button" class="view" id="gLogin">' + GICON + 'تسجيل الدخول بـ Google</button>';
-    else h = '<span class="chip">' + (ME && ME.avatar ? '<img src="' + esc(ME.avatar) + '" alt="" style="width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-left:6px">' : '') +
-      esc((ME && ME.name) || USER.email) + (ME && ME.is_admin ? ' · مدير' : '') + '</span><button type="button" class="view ghost" id="logout">خروج</button>';
-    a.innerHTML = h;
+    var h = '';
+    if (!SB) h = '<span class="chip">غير متصل</span>';
+    else if (!USER) h = '<button type="button" class="tb login" id="gLogin">' + GICON + 'دخول بـ Google</button>';
+    else h = '<span class="chip">' + (ME && ME.avatar ? '<img src="' + esc(ME.avatar) + '" alt="" style="width:18px;height:18px;border-radius:50%">' : '') +
+      esc((ME && ME.name) || USER.email) + '</span><button type="button" class="tb" id="logout">خروج</button>';
+    $('acct').innerHTML = h;
+    $('adminBtn').classList.toggle('hidden', !(ME && ME.is_admin));
   }
 
   /* ---------------- render: everything for the current pack ---------------- */
@@ -73,26 +74,27 @@
     var has = !!D;
     qsa('#tabs button').forEach(function (b) {
       var s = b.getAttribute('data-s'), hide = false;
-      if (!has && s !== 'start' && s !== 'dict' && s !== 'quiz') hide = true;
       if (has && s === 'sk' && !(D.chain && D.chain.length)) hide = true;
       if (has && s === 'fault' && !(D.faults && D.faults.length)) hide = true;
       b.classList.toggle('hidden', hide);
     });
-    $('hbadge').textContent = has ? (D.badge || D.title) : 'دليل مخططات المصاعد';
+    $('hbadge').textContent = has ? (D.badge || D.title) : 'مصعد MRL · نظام SC';
+    $('hsub').textContent = (has ? (D.pageCount || D.pages.length) + ' صفحة صارت دليل واحد واضح. ' : '') + 'اضغط على أي موضوع أو عطل حتى تطلعلك صفحة المخطط نفسها، وكبّرها بأصابعك.';
     var nc = 0; Object.keys(NETS).forEach(function (k) { nc += NETS[k].length; });
-    $('stats').innerHTML = has ? [
-      [D.pageCount || D.pages.length, 'صفحة مخطط'], [D.pages.length, 'صفحة بالصور'],
-      [nc.toLocaleString('en'), 'سلك قابل للتتبّع'], [GUIDE.dict.length + '+', 'رمز مشروح']
-    ].map(function (s) { return '<div class="stat"><b>' + s[0] + '</b><small>' + s[1] + '</small></div>'; }).join('') : '';
+    var round = nc >= 100 ? '+' + (Math.floor(nc / 100) * 100).toLocaleString('en') : String(nc);
+    $('stats').innerHTML = [
+      [has ? (D.pageCount || D.pages.length) : '—', 'صفحة مخطط'],
+      [has && D.chain && D.chain.length ? D.chain[0].t + '–' + D.chain[D.chain.length - 1].t : '—', 'نقاط فحص الأمان'],
+      ['+' + (Math.floor(GUIDE.dict.length / 10) * 10), 'رمز مشروح'],
+      [has ? round : '—', 'سلك قابل للتتبّع']
+    ].map(function (s) { return '<div class="stat"><b>' + s[0] + '</b><small>' + s[1] + '</small></div>'; }).join('');
+    var g = has ? '' : gate();
+    qsa('.lock').forEach(function (l) { l.innerHTML = g; });
     renderStart(); renderPages(); renderChain(); renderFaults(); renderDict(); renderTrace(); renderQuiz();
   }
 
   function renderStart() {
-    var h = gate();
-    if (D && D.info) {
-      h += '<h2>' + esc(D.title) + '</h2><p class="sub">' + esc(D.subtitle || '') + '</p><div class="card"><table>' +
-        D.info.map(function (r) { return '<tr><td style="color:var(--mut)">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table></div>';
-    }
+    var h = D ? '' : gate();
     h += '<h2>3 مفاتيح تفتح أي صفحة</h2><p class="sub">إذا فهمت هاي الثلاثة، تقرا المخطط بدون ما تدوخ.</p><div class="grid3">' +
       GUIDE.keys.map(function (k) { return '<div class="key"><div class="big">' + esc(k[0]) + '</div><b>' + esc(k[1]) + '</b><p>' + esc(k[2]) + '</p></div>'; }).join('') + '</div>';
     h += '<div class="card"><h3>رموز الأماكن</h3><div class="chips">' + GUIDE.places.map(function (p) { return '<span class="chip"><code>' + esc(p[0]) + '</code> ' + esc(p[1]) + '</span>'; }).join('') + '</div></div>';
@@ -412,6 +414,7 @@
     if (t.closest('#vtrace')) { tracing = !tracing; $('vtrace').classList.toggle('act', tracing); if (!tracing) { sel = null; drawSel(); } toast(tracing ? 'التتبّع مفعّل: اضغط على أي خط' : 'التتبّع مطفي'); return; }
     if (t.closest('#qreset')) { renderQuiz(); return; }
     if (t.closest('#addBtn')) { $('addFile').click(); return; }
+    if (t.closest('#adminBtn')) { showTab('admin'); return; }
   });
   $('mapq').addEventListener('input', function () {
     var q = this.value.trim().toLowerCase();
@@ -441,7 +444,7 @@
     /* what the start tab shows above the general guide */
     var h = '';
     if (!SB) return '<div class="card warn"><h3>ما متصل بالسيرفر</h3>تأكد من الإنترنت وحدّث الصفحة. المخططات اللي فتحتها قبل تبقى تشتغل من ذاكرة الجهاز.</div>';
-    if (!USER) return '<div class="card empty"><div class="big">🔐</div><h3>المخططات محمية</h3><p class="sub">سجّل دخول بحساب Gmail، وبعد ما يوافق المدير على طلبك تطلعلك المخططات.</p><button type="button" class="view" id="gLogin2">' + GICON + 'تسجيل الدخول بـ Google</button></div>';
+    if (!USER) return '<div class="card empty"><div class="big">🔐</div><h3>المخططات محمية</h3><p class="sub">سجّل دخول بحساب Gmail، وبعد ما يوافق المدير على طلبك تطلعلك المخططات.</p><button type="button" class="view" id="gLogin2">' + GICON + 'دخول بـ Google</button></div>';
     if (!ME || ME.status === 'pending') return '<div class="card warn"><h3>⏳ طلبك وصل للمدير</h3>سجلت دخول باسم <code>' + esc(USER.email) + '</code>. أول ما يوافق المدير تطلعلك المخططات. حدّث الصفحة بعدين.</div>';
     if (ME.status === 'rejected') return '<div class="card warn"><h3>ما عندك صلاحية</h3>المدير ما وافق على هذا الحساب. إذا تعتقد هذا غلط، تواصل وياه.</div>';
     if (!ROWS.length) h += '<div class="card"><h3>ماكو مخططات بعد</h3>' + (ME.is_admin ? 'اضغط «رفع مخطط» واختار ملف الحزمة (.json) اللي يطلع من أداة <code>build_pack.py</code>.' : 'المدير بعده ما رفع أي مخطط.') + '</div>';
@@ -454,7 +457,7 @@
       var L = (r.data || []).filter(function (u) { return u.id !== ME.id; });
       var pend = L.filter(function (u) { return u.status === 'pending'; }), rest = L.filter(function (u) { return u.status !== 'pending'; });
       var row = function (u, btns) { return '<div class="pcard"><div class="tx"><b>' + esc(u.name || u.email) + '</b><small>' + esc(u.email) + '</small></div>' + btns + '</div>'; };
-      var h = '<h2>لوحة المدير</h2><div class="card hl"><h3>طلبات الدخول (' + pend.length + ')</h3>' +
+      var h = '<h2>لوحة المدير</h2><p class="sub">طلبات الدخول، والمستخدمين، والمخططات اللي على السيرفر.</p><div class="card hl"><h3>طلبات الدخول (' + pend.length + ')</h3>' +
         (pend.length ? pend.map(function (u) { return row(u, '<button type="button" class="view" data-approve="' + u.id + '">موافقة</button><button type="button" class="view ghost" data-reject="' + u.id + '">رفض</button>'); }).join('') : '<p class="sub" style="margin:0">ماكو طلبات جديدة.</p>') + '</div>';
       if (rest.length) h += '<div class="card"><h3>المستخدمين</h3>' + rest.map(function (u) {
         return row(u, u.status === 'approved' ? '<span class="chip" style="color:var(--grn)">مسموح</span><button type="button" class="view ghost" data-reject="' + u.id + '">سحب</button>' : '<span class="chip">مرفوض</span><button type="button" class="view ghost" data-approve="' + u.id + '">موافقة</button>');
@@ -467,7 +470,11 @@
   }
   function refreshStart() {
     renderStart();
-    adminPanel().then(function (h) { if (h) $('start').insertAdjacentHTML('afterbegin', h); });
+    adminPanel().then(function (h) {
+      $('admin').innerHTML = h;
+      var n = qsa('[data-approve]', $('admin')).filter(function (b) { return b.closest('.hl'); }).length;
+      $('adminBtn').innerHTML = 'لوحة المدير' + (n ? '<span class="n">' + n + '</span>' : '');
+    });
   }
 
   function loadMe() {
