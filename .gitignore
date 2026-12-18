@@ -1,0 +1,5 @@
+# حزم المخططات ما تنرفع لأن المخططات ملك الشركة
+packs/*.json
+!packs/index.example.json
+*.pdf
+__pycache__/
