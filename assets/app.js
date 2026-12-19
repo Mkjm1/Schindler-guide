@@ -75,7 +75,6 @@
     qsa('#tabs button').forEach(function (b) {
       var s = b.getAttribute('data-s'), hide = false;
       if (has && s === 'sk' && !(D.chain && D.chain.length)) hide = true;
-      if (has && s === 'fault' && !(D.faults && D.faults.length)) hide = true;
       b.classList.toggle('hidden', hide);
     });
     $('hbadge').textContent = has ? (D.badge || D.title) : 'مصعد MRL · نظام SC';
@@ -90,7 +89,8 @@
     ].map(function (s) { return '<div class="stat"><b>' + s[0] + '</b><small>' + s[1] + '</small></div>'; }).join('');
     var g = has ? '' : gate();
     qsa('.lock').forEach(function (l) { l.innerHTML = g; });
-    renderStart(); renderPages(); renderChain(); renderFaults(); renderDict(); renderTrace(); renderQuiz();
+    renderStart(); renderPages(); renderChain(); renderFaults(); renderDict(); renderTrace();
+    $('faultGuideH').classList.toggle('hidden', !(D && D.faults && D.faults.length));
   }
 
   function renderStart() {
@@ -210,23 +210,6 @@
       var sug = ['L1-AS', 'PE-AS', 'N-AS', 'KBV1', 'MGB+', 'THMH+', 'LS-C', 'CANH', 'VNGSK', 'SIBS:2'].filter(function (x) { return IDX.some(function (i) { return i.l === x; }); });
       $('tsug').innerHTML = sug.map(function (x) { return '<button type="button" class="chip" data-sug="' + esc(x) + '" style="cursor:pointer;color:var(--txt);font:inherit;font-size:13px"><code>' + esc(x) + '</code></button>'; }).join('');
     }
-  }
-
-  var qState = null;
-  function renderQuiz() {
-    var Q = GUIDE.quiz.concat((D && D.quiz) || []);
-    qState = { sc: 0, n: 0, Q: Q };
-    $('score').textContent = ''; $('sbar').style.width = '0';
-    $('qz').innerHTML = Q.map(function (q, i) {
-      return '<div class="q" data-q="' + i + '"><b>' + (i + 1) + '. ' + esc(q[0]) + '</b>' + q[1].map(function (o, j) { return '<button type="button" class="opt" data-o="' + j + '">' + esc(o) + '</button>'; }).join('') + '</div>';
-    }).join('');
-  }
-  function quizClick(btn) {
-    var d = btn.closest('.q'); if (d.getAttribute('data-done')) return; d.setAttribute('data-done', '1');
-    var q = qState.Q[+d.getAttribute('data-q')], j = +btn.getAttribute('data-o'); qState.n++;
-    if (j === q[2]) { btn.classList.add('ok'); qState.sc++; } else { btn.classList.add('no'); qsa('.opt', d)[q[2]].classList.add('ok'); }
-    $('sbar').style.width = (qState.sc / qState.Q.length * 100) + '%';
-    if (qState.n === qState.Q.length) $('score').textContent = 'النتيجة: ' + qState.sc + ' من ' + qState.Q.length + (qState.sc === qState.Q.length ? ' 🏆' : '');
   }
 
   /* ---------------- tabs ---------------- */
@@ -523,7 +506,6 @@
       openP(+b.getAttribute('data-p'), fx != null ? +fx : null, +b.getAttribute('data-fy'), +b.getAttribute('data-z')); return;
     }
     if ((b = t.closest('.led'))) { ledClick(b); return; }
-    if ((b = t.closest('.opt'))) { quizClick(b); return; }
     if ((b = t.closest('[data-sug]'))) { $('tq').value = b.getAttribute('data-sug'); renderTrace($('tq').value); return; }
     if ((b = t.closest('.node-h'))) { b.closest('.node').classList.toggle('open'); return; }
     if (t.closest('#selclr')) { sel = null; CIRC = null; drawSel(); return; }
@@ -536,7 +518,6 @@
     if (t.closest('#zout')) { zoomAt(1 / 1.5, st.clientWidth / 2, st.clientHeight / 2); return; }
     if (t.closest('#zfit')) { fit(); return; }
     if (t.closest('#vtrace')) { tracing = !tracing; $('vtrace').classList.toggle('act', tracing); if (!tracing) { sel = null; drawSel(); } toast(tracing ? 'التتبّع مفعّل: اضغط على أي خط' : 'التتبّع مطفي'); return; }
-    if (t.closest('#qreset')) { renderQuiz(); return; }
     if (t.closest('#addBtn')) { $('addFile').click(); return; }
     if (t.closest('#adminBtn')) { showTab('admin'); return; }
   });
@@ -638,8 +619,63 @@
       }).then(function () { setLoading(false); });
     });
   }
+  /* ---------- قائمة الأعطال (رمز، عطل، سبب، حل) ---------- */
+  var FC = [], fcQ = '', fcEdit = null;
+  function loadFC() {
+    FC = [];
+    if (!SB || !ME || ME.status !== 'approved') return Promise.resolve();
+    return SB.from('fault_codes').select('id,code,title,cause,solution,updated_at').order('code').then(function (r) { FC = r.data || []; });
+  }
+  function renderFC() {
+    var box = $('fcBox'), admin = ME && ME.is_admin;
+    if (!SB || !ME || ME.status !== 'approved') { box.innerHTML = ''; return; }
+    var q = fcQ.trim().toLowerCase();
+    var L = FC.filter(function (f) { return !q || [f.code, f.title, f.cause, f.solution].join(' ').toLowerCase().indexOf(q) >= 0; });
+    var h = '<div class="fcbar"><div class="search"><input id="fcq" type="search" placeholder="ابحث بالرمز أو العطل…" value="' + esc(fcQ) + '"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>' +
+      (admin ? '<button type="button" class="view" id="fcAdd">＋ إضافة عطل</button>' : '') + '</div>';
+    if (!FC.length) h += '<div class="card"><p class="sub" style="margin:0">' + (admin ? 'ماكو أعطال بعد. اضغط «＋ إضافة عطل» حتى تضيف أول عطل.' : 'المدير بعده ما ضاف أعطال.') + '</p></div>';
+    else if (!L.length) h += '<p class="sub">ماكو عطل يطابق البحث.</p>';
+    h += L.map(function (f) {
+      return '<details class="fcode"' + (q && L.length <= 3 ? ' open' : '') + '><summary><span class="cd">' + esc(f.code) + '</span><b>' + esc(f.title) + '</b></summary><div class="in">' +
+        (f.cause ? '<div class="lbl">سبب العطل</div><div class="txt cause">' + esc(f.cause) + '</div>' : '') +
+        (f.solution ? '<div class="lbl">طريقة الحل</div><div class="txt sol">' + esc(f.solution) + '</div>' : '') +
+        (admin ? '<div style="display:flex;gap:6px;margin-top:10px"><button type="button" class="view ghost" data-fcedit="' + f.id + '">تعديل</button><button type="button" class="view ghost" data-fcdel="' + f.id + '">حذف</button></div>' : '') +
+        '</div></details>';
+    }).join('');
+    box.innerHTML = h;
+    var inp = $('fcq');
+    if (inp) inp.addEventListener('input', function () { fcQ = this.value; var pos = this.selectionStart; renderFC(); var n = $('fcq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} });
+  }
+  function openFC(f) {
+    fcEdit = f ? f.id : null;
+    $('fcHead').textContent = f ? 'تعديل العطل' : 'إضافة عطل';
+    $('fcCode').value = f ? f.code : ''; $('fcTitle').value = f ? f.title : '';
+    $('fcCause').value = f ? (f.cause || '') : ''; $('fcSol').value = f ? (f.solution || '') : '';
+    $('fcModal').classList.add('on'); setTimeout(function () { $('fcCode').focus(); }, 50);
+  }
+  function saveFC() {
+    var row = { code: $('fcCode').value.trim(), title: $('fcTitle').value.trim(), cause: $('fcCause').value.trim(), solution: $('fcSol').value.trim(), updated_at: new Date().toISOString() };
+    if (!row.code || !row.title) { toastMain('اكتب رمز العطل واسم العطل على الأقل.'); return; }
+    var op = fcEdit ? SB.from('fault_codes').update(row).eq('id', fcEdit) : SB.from('fault_codes').insert(Object.assign(row, { created_by: USER.id }));
+    op.then(function (r) {
+      if (r.error) { toastMain('ما گدرت أحفظ: ' + r.error.message); return; }
+      $('fcModal').classList.remove('on'); return loadFC().then(renderFC);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target, b;
+    if (t.closest('#fcAdd')) { openFC(null); return; }
+    if (t.closest('#fcCancel')) { $('fcModal').classList.remove('on'); return; }
+    if (t.closest('#fcSave')) { saveFC(); return; }
+    if ((b = t.closest('[data-fcedit]'))) { var id = +b.getAttribute('data-fcedit'); openFC(FC.filter(function (f) { return f.id === id; })[0]); return; }
+    if ((b = t.closest('[data-fcdel]'))) {
+      var did = +b.getAttribute('data-fcdel'), f = FC.filter(function (x) { return x.id === did; })[0];
+      if (f && confirm('تحذف العطل «' + f.code + ' – ' + f.title + '»؟')) SB.from('fault_codes').delete().eq('id', did).then(function () { return loadFC().then(renderFC); });
+    }
+  });
+
   function boot() {
-    return loadMe().then(loadRows).then(function () {
+    return loadMe().then(loadRows).then(loadFC).then(function () {
       renderAcct();
       var want = null; try { want = localStorage.getItem('sg-cur'); } catch (e) {}
       if (!ROWS.some(function (r) { return r.id === want; })) want = ROWS.length ? ROWS[0].id : null;
@@ -653,7 +689,7 @@
         });
       }
       usePack(null);
-    }).then(function () { renderSelector(); refreshStart(); });
+    }).then(function () { renderSelector(); refreshStart(); renderFC(); });
   }
   function validate(p) {
     if (!p || p.format !== 'schindler-guide-pack' || !p.id || !p.pages) throw new Error('هذا الملف مو حزمة مخطط صالحة. سوّيه بأداة build_pack.py');

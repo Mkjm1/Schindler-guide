@@ -190,3 +190,18 @@ button.pitem{border:1px solid var(--line)}
 .fl{display:block;font-size:13px;color:var(--mut);margin:10px 0}
 .fl input,.fl select{display:block;width:100%;margin-top:4px;background:#0e1530;border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:10px 12px;font:inherit}
 .loading{text-align:center;padding:20px}
+
+.fl textarea{display:block;width:100%;margin-top:4px;background:#0e1530;border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:10px 12px;font:inherit;resize:vertical}
+.modal .card{max-height:92vh;overflow:auto}
+.fcode{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;margin:10px 0;overflow:hidden}
+.fcode summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}
+.fcode summary::-webkit-details-marker{display:none}
+.fcode .cd{font-family:var(--mono);font-weight:700;direction:ltr;background:#ff3b2f22;color:var(--red2);border:1px solid #ff3b2f55;border-radius:10px;padding:2px 10px;flex:0 0 auto}
+.fcode summary b{flex:1}
+.fcode .in{padding:0 14px 14px}
+.fcode .lbl{font-size:12.5px;color:var(--mut);font-weight:700;margin-top:8px}
+.fcode .txt{white-space:pre-line;color:#dfe3f5}
+.fcode .sol{border-right:3px solid var(--grn);padding-right:10px}
+.fcode .cause{border-right:3px solid var(--amb);padding-right:10px}
+.fcbar{display:flex;gap:8px;align-items:center}
+.fcbar .search{flex:1;margin:0}
