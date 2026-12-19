@@ -205,3 +205,10 @@ button.pitem{border:1px solid var(--line)}
 .fcode .cause{border-right:3px solid var(--amb);padding-right:10px}
 .fcbar{display:flex;gap:8px;align-items:center}
 .fcbar .search{flex:1;margin:0}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 14px}
+.seg button{background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px;padding:10px 12px;color:var(--txt);font:inherit;cursor:pointer;text-align:right}
+.seg button b{display:block;font-size:15px}
+.seg button small{color:var(--mut);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg button.on{border-color:var(--red);background:linear-gradient(160deg,#ff3b2f2a,var(--card))}
+.seg button.on b{color:var(--red2)}

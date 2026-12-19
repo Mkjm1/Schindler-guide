@@ -7,7 +7,7 @@
 <title>دليل مخططات المصاعد</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=202612191430">
+<link rel="stylesheet" href="assets/app.css?v=202612191432">
 </head>
 <body>
 <noscript><div style="padding:30px;text-align:center;color:#fff">هذا الدليل يحتاج JavaScript. افتحه بمتصفح (Chrome أو Safari)، مو من داخل واتساب أو تيليگرام أو مدير الملفات.</div></noscript>
@@ -78,14 +78,23 @@
   <p class="sub" style="margin-top:12px">الأسماء مستخرجة آلياً من نص المخطط، فبعض الأسلاك بدون اسم. تقدر تتبعها بالضغط عليها مباشرة.</p>
 </section>
 <section id="fault">
-  <h2>قائمة الأعطال</h2>
-  <p class="sub">كل عطل وياه رمزه، وسببه، وطريقة حله. ابحث بالرمز أو بالكلمة.</p>
-  <div id="fcBox"></div>
-  <div class="lock"></div>
-  <h2 id="faultGuideH">تتبّع الأعطال على المخطط</h2>
-  <p class="sub">اختار العطل، وشوف الخطوات بالترتيب. كل خطوة وياها زر يفتح صفحة المخطط.</p>
-  <div class="card warn"><h3>قبل أي فحص</h3>هذي خطوات تساعدك تلگه مكان العطل على المخطط، ومو بديل عن إجراءات السلامة وتعليمات شندلر الرسمية. أي شغل بالكهرباء يكون حسب إجراء القفل والتعليق (Lockout) المعتمد عندكم.</div>
-  <div id="faults"></div>
+  <h2>الأعطال</h2>
+  <div class="seg" id="fseg">
+    <button type="button" data-fmode="diag"><b>أعطال المخطط</b><small id="fsegDiag">المخطط المختار</small></button>
+    <button type="button" data-fmode="gen"><b>الأعطال العامة</b><small>يضيفها المدير</small></button>
+  </div>
+  <div id="fmDiag">
+    <div class="lock"></div>
+    <div id="fdBody">
+      <p class="sub">أعطال المخطط المختار، وكل خطوة وياها زر يفتح مكانها بصفحة المخطط.</p>
+      <div class="card warn"><h3>قبل أي فحص</h3>هذي خطوات تساعدك تلگه مكان العطل على المخطط، ومو بديل عن إجراءات السلامة وتعليمات شندلر الرسمية. أي شغل بالكهرباء يكون حسب إجراء القفل والتعليق (Lockout) المعتمد عندكم.</div>
+      <div id="faults"></div>
+    </div>
+  </div>
+  <div id="fmGen" class="hidden">
+    <p class="sub">أعطال عامة مو مربوطة بمخطط معيّن: رمز العطل، والعطل، وسببه، وطريقة حله. ابحث بالرمز أو بالكلمة.</p>
+    <div id="fcBox"></div>
+  </div>
 </section>
 <section id="dict">
   <h2>القاموس</h2>
@@ -137,11 +146,11 @@
   </div>
 </div>
 
-<script src="assets/supabase.js?v=202612191430"></script>
-<script src="assets/config.js?v=202612191430"></script>
-<script src="assets/data.js?v=202612191430"></script>
-<script src="assets/sc-template.js?v=202612191430"></script>
-<script src="assets/pdfpack.js?v=202612191430"></script>
-<script src="assets/app.js?v=202612191430"></script>
+<script src="assets/supabase.js?v=202612191432"></script>
+<script src="assets/config.js?v=202612191432"></script>
+<script src="assets/data.js?v=202612191432"></script>
+<script src="assets/sc-template.js?v=202612191432"></script>
+<script src="assets/pdfpack.js?v=202612191432"></script>
+<script src="assets/app.js?v=202612191432"></script>
 </body>
 </html>

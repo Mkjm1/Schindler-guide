@@ -90,7 +90,7 @@
     var g = has ? '' : gate();
     qsa('.lock').forEach(function (l) { l.innerHTML = g; });
     renderStart(); renderPages(); renderChain(); renderFaults(); renderDict(); renderTrace();
-    $('faultGuideH').classList.toggle('hidden', !(D && D.faults && D.faults.length));
+    renderFMode();
   }
 
   function renderStart() {
@@ -619,7 +619,26 @@
       }).then(function () { setLoading(false); });
     });
   }
-  /* ---------- قائمة الأعطال (رمز، عطل، سبب، حل) ---------- */
+  /* ---------- الأعطال: أعطال المخطط / الأعطال العامة ---------- */
+  var fMode = null;
+  try { fMode = localStorage.getItem('sg-fmode'); } catch (e) {}
+  function renderFMode() {
+    var hasDiag = !!(D && D.faults && D.faults.length);
+    var mode = fMode || (hasDiag ? 'diag' : 'gen');
+    qsa('#fseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-fmode') === mode); });
+    $('fsegDiag').textContent = D ? D.title : 'ما مختار مخطط';
+    $('fmDiag').classList.toggle('hidden', mode !== 'diag');
+    $('fmGen').classList.toggle('hidden', mode !== 'gen');
+    $('fdBody').classList.toggle('hidden', !D);
+    if (D && !hasDiag) $('faults').innerHTML = '<div class="card"><p class="sub" style="margin:0">هذا المخطط ما بيه أعطال جاهزة. شوف «الأعطال العامة».</p></div>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-fmode]'); if (!b) return;
+    fMode = b.getAttribute('data-fmode'); try { localStorage.setItem('sg-fmode', fMode); } catch (x) {}
+    renderFMode();
+  });
+
+  /* ---------- قائمة الأعطال العامة (رمز، عطل، سبب، حل) ---------- */
   var FC = [], fcQ = '', fcEdit = null;
   function loadFC() {
     FC = [];
