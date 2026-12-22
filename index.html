@@ -7,7 +7,7 @@
 <title>دليل مخططات المصاعد</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=202612191432">
+<link rel="stylesheet" href="assets/app.css?v=202612221735">
 </head>
 <body>
 <noscript><div style="padding:30px;text-align:center;color:#fff">هذا الدليل يحتاج JavaScript. افتحه بمتصفح (Chrome أو Safari)، مو من داخل واتساب أو تيليگرام أو مدير الملفات.</div></noscript>
@@ -32,6 +32,7 @@
   <button type="button" data-s="map"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>الصفحات</button>
   <button type="button" data-s="sk"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>الأمان</button>
   <button type="button" data-s="trace"><svg viewBox="0 0 24 24"><path d="M3 17h5l3-10 3 10h7"/></svg>تتبّع</button>
+  <button type="button" data-s="mech"><svg viewBox="0 0 24 24"><path d="M4 20V8l8-5 8 5v12"/><path d="M9 20v-6h6v6M4 12h16"/></svg>ميكانيك</button>
   <button type="button" data-s="fault"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 8-8zM3 21l6-6"/></svg>الأعطال</button>
   <button type="button" data-s="dict"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>القاموس</button>
 </nav>
@@ -76,6 +77,11 @@
   <div class="chips" id="tsug" style="margin-bottom:12px"></div>
   <div class="tres" id="tres"></div>
   <p class="sub" style="margin-top:12px">الأسماء مستخرجة آلياً من نص المخطط، فبعض الأسلاك بدون اسم. تقدر تتبعها بالضغط عليها مباشرة.</p>
+</section>
+<section id="mech">
+  <h2>المخطط الميكانيكي</h2>
+  <p class="sub">مخطط التركيب: أبعاد البئر والكابينة والثقل، والسكك والمصدات، وبيانات كل مصعد، وشنو يستفاد منه فني الميكانيك.</p>
+  <div id="mechBox"></div>
 </section>
 <section id="fault">
   <h2>الأعطال</h2>
@@ -140,17 +146,18 @@
     <p class="sub" id="upFile" style="direction:ltr;text-align:right"></p>
     <label class="fl">اسم المخطط<input id="upTitle" placeholder="مثال: مصعد L1 – بناية الكرادة"></label>
     <label class="fl">وصف قصير (اختياري)<input id="upSub" placeholder="مثال: MRL، 10 طوابق"></label>
+    <label class="fl">نوع المخطط<select id="upKind"><option value="auto">تلقائي (الموقع يتعرف عليه)</option><option value="elec">كهربائي</option><option value="mech">ميكانيكي (مخطط تركيب)</option></select></label>
     <label class="fl">ينضاف كـ<select id="upTarget"></select></label>
     <p class="sub" style="font-size:13px">الموقع يقرا الـ PDF على جهازك: يطلّع صور الصفحات، وعناوينها، والأسلاك للتتبّع، ويطبّق الشرح العربي إذا المخطط من نظام SC. ياخذ دقيقة أو دقيقتين، خلي الصفحة مفتوحة.</p>
     <div style="display:flex;gap:8px;justify-content:flex-start"><button type="button" class="view" id="upGo">ابدأ</button><button type="button" class="view ghost" id="upCancel">إلغاء</button></div>
   </div>
 </div>
 
-<script src="assets/supabase.js?v=202612191432"></script>
-<script src="assets/config.js?v=202612191432"></script>
-<script src="assets/data.js?v=202612191432"></script>
-<script src="assets/sc-template.js?v=202612191432"></script>
-<script src="assets/pdfpack.js?v=202612191432"></script>
-<script src="assets/app.js?v=202612191432"></script>
+<script src="assets/supabase.js?v=202612221735"></script>
+<script src="assets/config.js?v=202612221735"></script>
+<script src="assets/data.js?v=202612221735"></script>
+<script src="assets/sc-template.js?v=202612221735"></script>
+<script src="assets/pdfpack.js?v=202612221735"></script>
+<script src="assets/app.js?v=202612221735"></script>
 </body>
 </html>

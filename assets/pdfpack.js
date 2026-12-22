@@ -256,6 +256,64 @@
     return pack;
   }
 
+  /* ---------- 5b) المخطط الميكانيكي: استخراج القياسات والبيانات ---------- */
+  function textLines(words) {
+    var L = [];
+    words.slice().sort(function (a, b) { return (a[1] + a[3]) / 2 - (b[1] + b[3]) / 2 || a[0] - b[0]; }).forEach(function (w) {
+      var cy = (w[1] + w[3]) / 2, h = Math.max(1, w[3] - w[1]), line = null;
+      for (var i = L.length - 1; i >= 0 && i >= L.length - 6; i--) if (Math.abs(L[i].cy - cy) < h * 0.45) { line = L[i]; break; }
+      if (!line) { line = { cy: cy, w: [] }; L.push(line); }
+      line.w.push(w);
+    });
+    return L.map(function (l) { l.w.sort(function (a, b) { return a[0] - b[0]; }); return l.w.map(function (w) { return w[4]; }).join(' '); });
+  }
+  var MECH_DATA = [
+    ['load', /Load \(kg\)\s+(\d+)/], ['pass', /Passenger\s+(\d+)/], ['travel', /Travel Height \(m\)\s+([\d.]+)/], ['speed', /Speed \(m\/s\)\s+([\d.]+)/],
+    ['stops', /Stops\s+(\d+)/], ['entr', /Entrances\/Openings\s+(\d+)/], ['gk', /Weight of Car GK \(kg\)\s+(\d+)/], ['gg', /Weight of Cwt GG \(kg\)\s+(\d+)/],
+    ['gku', /GKU \(kg\)\s+(\d+)/], ['code', /Local regulation code\s+(\S+)/], ['machine', /Gearless machine type\s+(\S+)/], ['sheave', /Diameter traction sheave\s+(\d+\s*mm)/],
+    ['stmq', /STM quantity\s+(\d+)/], ['stmw', /STM width\s+(\d+)/], ['brake', /Machine brake\s+(\S+\s*Nm)/], ['ucm', /Detection\s+(\S+)/],
+    ['kw', /Required motor output PME \(kW\)\s+([\d.]+)/], ['inv', /Inverter type\s+(\S+)/], ['sw', /main switch in controller\s+(\S+)/],
+    ['inn', /Nom\.current of installation total INNT \(A\)\s+([\d.]+)/], ['volt', /Nominal Voltage \(V\)\s+(\d+)/], ['net', /Main power supply type\s+(\S+)/],
+    ['crail', /CAR Guide Rail Type\s*=\s*(\S+)/], ['wrail', /CWT Guide Rail Type\s*=\s*(\S+)/], ['line', /Product Line:?\s+(S\d+)/], ['hfmax', /HFmax\s+(\d+)/]
+  ];
+  var MECH_DIMS = ['BS', 'TS', 'HSG', 'HSK', 'HQ', 'HS', 'BT', 'HT', 'BK', 'TK', 'HK', 'BKS', 'BGS', 'TG', 'HGR', 'SKO', 'SKU', 'HSS1', 'HSS2', 'HE', 'TKS', 'HKV'];
+  function mechExtract(pagesLines, raws) {
+    var all = (raws || pagesLines.map(function (l) { return l.join('\n'); })).join('\n'), lifts = [], m, re = /DATA SHEET:\s*([^\n]*?)\s*ELEVATOR/g;
+    pagesLines.forEach(function (lines) {
+      var txt = lines.join('\n'), h = /DATA SHEET:\s*(.*?)\s*ELEVATOR/.exec(txt); if (!h) return;
+      var o = { name: h[1].trim() };
+      MECH_DATA.forEach(function (d) { var x = d[1].exec(txt); if (x) o[d[0]] = x[1]; });
+      lifts.push(o);
+    });
+    var dims = {};
+    MECH_DIMS.forEach(function (k) {
+      var r = new RegExp('(?:^|[^A-Z0-9])' + k + '\\s*=\\s*(\\d{2,5})', 'g'), v = [];
+      while ((m = r.exec(all))) if (v.indexOf(m[1]) < 0) v.push(m[1]);
+      if (v.length) dims[k] = v.sort(function (a, b) { return b - a; });
+    });
+    var extra = {}, x;
+    if ((x = /Guide rail track length \(([^)]+)\)\s*=\s*(\d+)/.exec(all))) extra.rail = x[1] + ' · ' + x[2] + ' mm';
+    if ((x = /ROPING FACTOR\s+(\d:\d)/.exec(all))) extra.roping = x[1];
+    if ((x = /\b(LSB[\w.]+)/.exec(all))) extra.buffer = x[1];
+    if ((x = /\b(GBP\d+)/.exec(all))) extra.governor = x[1];
+    var floors = []; re = /\+(\d{1,3}\.\d{3})/g; while ((m = re.exec(all))) if (floors.indexOf(m[1]) < 0) floors.push(m[1]);
+    floors.sort(function (a, b) { return a - b; }); if (floors.length > 1) extra.levels = floors;
+    var hooks = []; re = /(\d+)\s*kN SWL/g; while ((m = re.exec(all))) hooks.push(m[1]); if (hooks.length) extra.hooks = hooks;
+    return { lifts: lifts, dims: dims, extra: extra };
+  }
+  function mechTitle(raw) {
+    var s = /SHEET-?\s*(\d+)\s*\/\s*(\d+)/i.exec(raw), sh = s ? ' · لوحة ' + (+s[1]) + ' من ' + (+s[2]) : '';
+    if (/GENERAL NOTES/i.test(raw)) return ['ملاحظات عامة ومتطلبات البناية' + sh, 'الرموز، تجهيزات البئر والكهرباء والإضاءة، خطافات الرفع'];
+    if (/Section\s+A-A\s+1:\d+/i.test(raw) || /Wellhead and Wellpit/i.test(raw)) return ['المقاطع العمودية، الرأس والبت، المصدات' + sh, 'ارتفاعات الطوابق، طول السكك، مساحات النجاة، بيانات المصاعد'];
+    if (/Well(?: Head)? 1:\d+/i.test(raw)) return ['المسقط الأفقي للبئر والأبواب' + sh, 'أبعاد البئر والكابينة والثقل، الأقواس (البراكيتات)، بيانات المصعد'];
+    if (/BUILDER'?S WORK PLAN/i.test(raw)) return ['أعمال المقاول: الفتحات والعتبات والبت' + sh, 'فتحات الأبواب، تفاصيل العتبة، الأحمال على البت، خطافات الرفع'];
+    return ['لوحة' + sh, ''];
+  }
+  function isMech(pagesLines) {
+    var t = pagesLines.map(function (l) { return l.join(' '); }).join(' ');
+    return /INSTALLATION DRAWING|GENERAL ARRANGEMENT|Clear width of shaft|Height of pit/i.test(t);
+  }
+
   /* ---------- 6) تحويل الملف كامل ---------- */
   function supportsWebp() { try { return document.createElement('canvas').toDataURL('image/webp').indexOf('data:image/webp') === 0; } catch (e) { return false; } }
   function canvasURI(cv, q) { return supportsWebp() ? cv.toDataURL('image/webp', q) : cv.toDataURL('image/jpeg', Math.min(0.85, q + 0.25)); }
@@ -264,7 +322,7 @@
     opt = opt || {};
     var dpi = opt.dpi || 160, OPS = pdfjs.OPS;
     return pdfjs.getDocument({ data: data }).promise.then(function (doc) {
-      var N = doc.numPages, pages = [], nets = {}, size = null;
+      var N = doc.numPages, pages = [], nets = {}, size = null, lines = [], raws = [];
       var chain = Promise.resolve();
       for (var n = 1; n <= N; n++) (function (n) {
         chain = chain.then(function () {
@@ -274,13 +332,14 @@
             if (!size) size = [+W.toFixed(2), +H.toFixed(2)];
             return Promise.all([page.getOperatorList(), page.getTextContent()]).then(function (r) {
               var dr = readDrawings(r[0], OPS, vt), words = readWords(r[1], vt);
+              lines.push(textLines(words)); raws.push(r[1].items.map(function (it) { return it.str; }).join(' '));
               var nSegs = 0; dr.forEach(function (d) { nSegs += d.items.length; });
               if (nSegs < 40 && words.length < 40) return; /* صفحة فارغة تقريباً */
               var en = titleBlock(words, W, H);
               var pn = pageInfo(dr, words, W, H);
               if (pn.length) nets[n] = pn;
               if (!opt.render) { pages.push({ n: n, title: en || ('صفحة ' + n), desc: '', keys: '', en: en }); return; }
-              var s = dpi / 72, v2 = page.getViewport({ scale: s }), cv = document.createElement('canvas');
+              var s = Math.max(dpi / 72, Math.min(4.2, 3300 / Math.max(W, H))), v2 = page.getViewport({ scale: s }), cv = document.createElement('canvas');
               cv.width = Math.round(v2.width); cv.height = Math.round(v2.height);
               var ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
               return page.render({ canvasContext: ctx, viewport: v2 }).promise.then(function () {
@@ -295,11 +354,13 @@
         });
       })(n);
       return chain.then(function () {
-        var pack = { format: 'schindler-guide-pack', version: 1, id: opt.id, title: opt.title, subtitle: opt.subtitle || '', pageSize: size, pageCount: N, pages: pages, nets: nets };
+        var kind = opt.kind && opt.kind !== 'auto' ? opt.kind : (isMech(lines) ? 'mech' : 'elec');
+        var pack = { format: 'schindler-guide-pack', version: 1, kind: kind, id: opt.id, title: opt.title, subtitle: opt.subtitle || '', pageSize: size, pageCount: N, pages: pages, nets: kind === 'mech' ? {} : nets };
+        if (kind === 'mech') { pack.mech = mechExtract(lines, raws); pages.forEach(function (p, i) { var tt = mechTitle(raws[i] || ''); p.title = tt[0]; p.desc = tt[1]; p.keys = 'ميكانيك'; }); return pack; }
         return applyTemplate(pack, opt.template);
       });
     });
   }
 
-  root.PdfPack = { convert: convert, readDrawings: readDrawings, readWords: readWords, pageInfo: pageInfo, titleBlock: titleBlock, applyTemplate: applyTemplate };
+  root.PdfPack = { convert: convert, mechExtract: mechExtract, textLines: textLines, readDrawings: readDrawings, readWords: readWords, pageInfo: pageInfo, titleBlock: titleBlock, applyTemplate: applyTemplate };
 })(typeof window !== 'undefined' ? window : globalThis);

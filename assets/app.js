@@ -261,7 +261,10 @@
     if (im.complete && im.naturalWidth) setTimeout(function () { im.onload(); }, 0);
     var h = $('hint'); h.style.opacity = 1; setTimeout(function () { h.style.opacity = 0; }, 2600);
   }
-  function closeV() { vw.classList.remove('on'); document.body.style.overflow = ''; sel = null; CIRC = null; drawSel(); }
+  function closeV() {
+    vw.classList.remove('on'); document.body.style.overflow = ''; sel = null; CIRC = null; drawSel();
+    if (STASH) { D = STASH.D; PT = STASH.PT; NETS = STASH.NETS; PW = STASH.PW; PH = STASH.PH; COLX = STASH.COLX; HOPS = STASH.HOPS; STASH = null; $('hint').textContent = 'اضغط على أي خط حتى تتبّعه · قرّب بإصبعين'; }
+  }
   function step(d) { var L = D.pages.map(function (p) { return p.n; }), i = L.indexOf(cur) + d; if (i >= 0 && i < L.length) openP(L[i]); }
 
   /* wire hit-test + drawing */
@@ -542,7 +545,7 @@
 
   /* ---------------- Supabase: login, approval, diagrams ---------------- */
   var GICON = '<svg viewBox="0 0 24 24" style="width:16px;height:16px"><path fill="#fff" stroke="none" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14zM12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z"/></svg>';
-  var SB = null, USER = null, ME = null, ROWS = [];
+  var SB = null, USER = null, ME = null, ROWS = [], MROWS = [], M = null;
   try { if (window.supabase && window.CFG) SB = window.supabase.createClient(CFG.url, CFG.key); } catch (e) { SB = null; }
 
   function gate() {
@@ -567,8 +570,9 @@
       if (rest.length) h += '<div class="card"><h3>المستخدمين</h3>' + rest.map(function (u) {
         return row(u, u.status === 'approved' ? '<span class="chip" style="color:var(--grn)">مسموح</span><button type="button" class="view ghost" data-reject="' + u.id + '">سحب</button>' : '<span class="chip">مرفوض</span><button type="button" class="view ghost" data-approve="' + u.id + '">موافقة</button>');
       }).join('') + '</div>';
-      if (ROWS.length) h += '<div class="card"><h3>المخططات على السيرفر</h3>' + ROWS.map(function (d) {
-        return row({ name: d.title, email: d.id + ' · ' + new Date(d.updated_at).toLocaleDateString('ar-IQ') }, '<button type="button" class="view ghost" data-deldiag="' + esc(d.id) + '">حذف</button>');
+      var ALLR = ROWS.concat(MROWS);
+      if (ALLR.length) h += '<div class="card"><h3>المخططات على السيرفر</h3>' + ALLR.map(function (d) {
+        return row({ name: (d.kind === 'mech' ? '🏗️ ' : '⚡ ') + d.title, email: d.id + ' · ' + new Date(d.updated_at).toLocaleDateString('ar-IQ') }, '<button type="button" class="view ghost" data-deldiag="' + esc(d.id) + '">حذف</button>');
       }).join('') + '<p class="sub" style="margin:6px 0 0">لتحديث مخطط، ارفع حزمته من جديد بنفس الـ id.</p></div>';
       return h;
     });
@@ -595,10 +599,11 @@
     }).catch(function () {});
   }
   function loadRows() {
-    ROWS = [];
+    ROWS = []; MROWS = [];
     if (!SB || !ME || ME.status !== 'approved') return Promise.resolve();
-    return SB.from('diagrams').select('id,title,subtitle,path,updated_at').order('title').then(function (r) {
-      ROWS = r.data || []; ROWS.forEach(function (d) { titles[d.id] = d.title; });
+    return SB.from('diagrams').select('id,title,subtitle,path,updated_at,kind').order('title').then(function (r) {
+      var all = r.data || []; all.forEach(function (d) { titles[d.id] = d.title; });
+      ROWS = all.filter(function (d) { return d.kind !== 'mech'; }); MROWS = all.filter(function (d) { return d.kind === 'mech'; });
     });
   }
   function openDiagram(id) {
@@ -693,6 +698,81 @@
     }
   });
 
+  /* ---------- المخطط الميكانيكي ---------- */
+  function loadMech(id) {
+    var row = MROWS.filter(function (r) { return r.id === id; })[0]; if (!row) { M = null; return Promise.resolve(); }
+    return getPack(id).then(function (c) {
+      if (c && c._updated === row.updated_at) { M = c; return; }
+      setLoading(true, 'جاري تنزيل المخطط الميكانيكي…');
+      return SB.storage.from('packs').download(row.path).then(function (r) { if (r.error) throw r.error; return r.data.text(); })
+        .then(function (txt) { var p = validate(JSON.parse(txt)); p._updated = row.updated_at; M = p; return putPack(p).catch(function () {}); })
+        .catch(function (e) { if (c) M = c; else toastMain('ما گدرت أنزّل المخطط الميكانيكي: ' + (e && e.message ? e.message : '')); })
+        .then(function () { setLoading(false); });
+    });
+  }
+  var mLift = 0;
+  function uniqVals(arr) { var o = []; arr.forEach(function (v) { if (v != null && v !== '' && o.indexOf(v) < 0) o.push(v); }); return o; }
+  function mechVals() {
+    var mm = M.mech || {}, V = {}, L = mm.lifts || [], dims = mm.dims || {}, ex = mm.extra || {};
+    Object.keys(dims).forEach(function (k) { V[k] = dims[k].join(' / ') + ' mm'; });
+    GUIDE.mechData.forEach(function (d) { var u = uniqVals(L.map(function (l) { return l[d[0]]; })); if (u.length) V[d[0]] = u.join(' / '); });
+    ['rail', 'roping', 'buffer', 'governor'].forEach(function (k) { if (ex[k]) V[k] = ex[k]; });
+    if (ex.hooks) V.hooks = uniqVals(ex.hooks).join(' / ');
+    if (ex.levels) { V.levelFirst = '+' + ex.levels[0]; V.levelLast = '+' + ex.levels[ex.levels.length - 1]; }
+    return V;
+  }
+  function fillT(s, V) {
+    return esc(s).replace(/\{(\w+)\}/g, function (_, k) { return '<span class="v">' + esc(V[k] || '—') + '</span>'; });
+  }
+  function renderMech() {
+    var box = $('mechBox'); if (!box) return;
+    if (!SB || !ME || ME.status !== 'approved') { box.innerHTML = gate() || ''; return; }
+    var admin = ME.is_admin, h = '';
+    if (!MROWS.length) { box.innerHTML = '<div class="card"><p class="sub" style="margin:0">' + (admin ? 'ماكو مخطط ميكانيكي بعد. اضغط «⬆ رفع مخطط» واختار ملف الـ PDF، والموقع يتعرف عليه إنه ميكانيكي.' : 'المدير بعده ما رفع مخطط ميكانيكي.') + '</p></div>'; return; }
+    h += MROWS.map(function (r) {
+      var on = M && M.id === r.id;
+      return '<button type="button" class="pcard diag' + (on ? ' on' : '') + '" data-mdiag="' + esc(r.id) + '" style="width:100%;font:inherit;color:inherit;text-align:right;cursor:pointer"><span style="font-size:26px">🏗️</span><span class="tx"><b>' + esc(r.title) + '</b><small>' + esc(r.subtitle || '') + '</small></span>' + (on ? '<span class="chip" style="color:var(--grn)">مفتوح</span>' : '<span class="view">فتح</span>') + '</button>';
+    }).join('');
+    if (!M) { box.innerHTML = h; return; }
+    var mm = M.mech || {}, L = mm.lifts || [], V = mechVals(), dims = mm.dims || {};
+    if (L.length) {
+      if (mLift >= L.length) mLift = 0;
+      var lf = L[mLift];
+      h += '<h2>بيانات المصاعد</h2><p class="sub">من جدول «DATA SHEET» بالمخطط.</p>';
+      if (L.length > 1) h += '<div class="ltabs">' + L.map(function (l, i) { return '<button type="button" data-mlift="' + i + '" class="' + (i === mLift ? 'on' : '') + '">مصعد ' + esc(l.name) + '</button>'; }).join('') + '</div>';
+      h += '<div class="spec">' + GUIDE.mechData.filter(function (d) { return lf[d[0]]; }).map(function (d) {
+        return '<div><small>' + esc(d[1]) + '</small><b>' + esc(lf[d[0]]) + (d[2] ? ' <span style="font-size:11px;color:var(--mut)">' + esc(d[2]) + '</span>' : '') + '</b></div>';
+      }).join('') + '</div>';
+    }
+    var ex = mm.extra || {};
+    var chips = [['نسبة التعليق', ex.roping], ['المصدات', ex.buffer], ['الگفرنر', ex.governor], ['السكك', ex.rail]].filter(function (c) { return c[1]; });
+    if (chips.length) h += '<div class="spec">' + chips.map(function (c) { return '<div><small>' + c[0] + '</small><b>' + esc(c[1]) + '</b></div>'; }).join('') + '</div>';
+    var codes = Object.keys(GUIDE.mechDims).filter(function (k) { return dims[k]; });
+    if (codes.length) h += '<h2>القياسات المهمة</h2><p class="sub">كل رمز بالمخطط، ومعناه، وقيمته، وشنو يفيدك بالشغل. إذا أكو أكثر من قيمة، فهي لمصاعد مختلفة.</p><div class="card mdim" style="padding:6px 12px"><table>' +
+      codes.map(function (k) { return '<tr><td><code>' + k + '</code></td><td><b>' + esc(GUIDE.mechDims[k][0]) + '</b><small>' + esc(GUIDE.mechDims[k][1]) + '</small></td><td>' + esc(dims[k].join(' / ')) + '</td></tr>'; }).join('') + '</table></div>';
+    if (ex.levels) h += '<div class="card"><h3>مستويات الطوابق (FFL)</h3><div class="chips">' + ex.levels.map(function (l, i) { return '<span class="chip">' + i + ' · <code>+' + esc(l) + '</code></span>'; }).join('') + '</div></div>';
+    h += '<h2>شنو يستفيد منه فني الميكانيك</h2><p class="sub">خطوات الشغل بالترتيب، والأرقام مأخوذة من المخطط نفسه.</p>' +
+      GUIDE.mechSteps.map(function (s, i) { return '<details class="mstep"' + (i === 0 ? ' open' : '') + '><summary><span style="font-size:20px">' + s[0] + '</span>' + esc(s[1]) + '</summary><ul>' + s[2].map(function (x) { return '<li>' + fillT(x, V) + '</li>'; }).join('') + '</ul></details>'; }).join('');
+    h += '<h2>لوحات المخطط</h2><div class="plist">' + M.pages.map(function (p) {
+      return '<button type="button" class="pitem" data-mp="' + p.n + '"><img loading="lazy" src="' + p.thumb + '" alt=""><div><span class="n">لوحة ' + p.n + '</span><b>' + esc(p.title) + '</b><small>' + esc(p.desc || '') + '</small></div></button>';
+    }).join('') + '</div>';
+    h += '<div class="card warn" style="margin-top:14px"><h3>تنبيه</h3>القيم مستخرجة آلياً من نص المخطط. قبل أي قص أو تركيب، طابق الرقم ويه اللوحة نفسها.</div>';
+    box.innerHTML = h;
+  }
+  var STASH = null;
+  function openMechPage(n) {
+    if (!STASH) STASH = { D: D, PT: PT, NETS: NETS, PW: PW, PH: PH, COLX: COLX, HOPS: HOPS };
+    D = M; PT = {}; M.pages.forEach(function (x) { PT[x.n] = x; }); NETS = {}; HOPS = {};
+    PW = M.pageSize ? M.pageSize[0] : 842; PH = M.pageSize ? M.pageSize[1] : 595;
+    openP(n); $('hint').textContent = 'قرّب بإصبعين · اسحب للتحريك · نقرتين للتكبير';
+  }
+  document.addEventListener('click', function (e) {
+    var b;
+    if ((b = e.target.closest('[data-mdiag]'))) { var id = b.getAttribute('data-mdiag'); try { localStorage.setItem('sg-mech', id); } catch (x) {} mLift = 0; loadMech(id).then(renderMech); return; }
+    if ((b = e.target.closest('[data-mlift]'))) { mLift = +b.getAttribute('data-mlift'); renderMech(); return; }
+    if ((b = e.target.closest('[data-mp]'))) { openMechPage(+b.getAttribute('data-mp')); return; }
+  });
+
   function boot() {
     return loadMe().then(loadRows).then(loadFC).then(function () {
       renderAcct();
@@ -708,7 +788,11 @@
         });
       }
       usePack(null);
-    }).then(function () { renderSelector(); refreshStart(); renderFC(); });
+    }).then(function () {
+      var wm = null; try { wm = localStorage.getItem('sg-mech'); } catch (e) {}
+      if (!MROWS.some(function (r) { return r.id === wm; })) wm = MROWS.length ? MROWS[0].id : null;
+      return wm ? loadMech(wm) : (M = null);
+    }).then(function () { renderSelector(); refreshStart(); renderFC(); renderMech(); });
   }
   function validate(p) {
     if (!p || p.format !== 'schindler-guide-pack' || !p.id || !p.pages) throw new Error('هذا الملف مو حزمة مخطط صالحة. سوّيه بأداة build_pack.py');
@@ -723,12 +807,12 @@
     setLoading(true, 'جاري رفع المخطط للسيرفر… (' + (blob.size / 1048576).toFixed(1) + ' MB)');
     return SB.storage.from('packs').upload(path, blob, { upsert: true, contentType: 'application/json' }).then(function (r) {
       if (r.error) throw r.error;
-      return SB.from('diagrams').upsert({ id: p.id, title: p.title, subtitle: p.subtitle || '', path: path, size: blob.size, updated_at: new Date().toISOString(), uploaded_by: USER.id });
+      return SB.from('diagrams').upsert({ id: p.id, kind: p.kind === 'mech' ? 'mech' : 'elec', title: p.title, subtitle: p.subtitle || '', path: path, size: blob.size, updated_at: new Date().toISOString(), uploaded_by: USER.id });
     }).then(function (r) {
       if (r.error) throw r.error;
-      try { localStorage.setItem('sg-cur', p.id); } catch (e) {}
+      try { localStorage.setItem(p.kind === 'mech' ? 'sg-mech' : 'sg-cur', p.id); } catch (e) {}
       return delPack(p.id).catch(function () {});
-    }).then(function () { setLoading(false); D = null; return boot(); }).then(function () { showTab('start'); })
+    }).then(function () { setLoading(false); D = null; M = null; return boot(); }).then(function () { showTab(p.kind === 'mech' ? 'mech' : 'start'); })
       .catch(function (e) { setLoading(false); toastMain('ما گدرت أرفع المخطط: ' + (e && e.message ? e.message : e)); });
   }
   function loadScript(src) {
@@ -740,12 +824,12 @@
     var base = file.name.replace(/\.pdf$/i, '').replace(/[_\-]+/g, ' ').trim();
     $('upTitle').value = /[\u0600-\u06FF]/.test(base) ? base : '';
     $('upSub').value = '';
-    $('upTarget').innerHTML = '<option value="">مخطط جديد</option>' + ROWS.map(function (r) { return '<option value="' + esc(r.id) + '">استبدال: ' + esc(r.title) + '</option>'; }).join('');
+    $('upTarget').innerHTML = '<option value="">مخطط جديد</option>' + ROWS.concat(MROWS).map(function (r) { return '<option value="' + esc(r.id) + '">استبدال: ' + esc(r.title) + '</option>'; }).join('');
     $('upFile').textContent = file.name + ' · ' + (file.size / 1048576).toFixed(1) + ' MB';
     $('upModal').classList.add('on');
   }
   $('upTarget').addEventListener('change', function () {
-    var r = ROWS.filter(function (x) { return x.id === this.value; }, this)[0];
+    var r = ROWS.concat(MROWS).filter(function (x) { return x.id === this.value; }, this)[0];
     if (r) { $('upTitle').value = r.title; $('upSub').value = r.subtitle || ''; }
   });
   function convertPdf() {
@@ -758,7 +842,7 @@
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'assets/pdf.worker.min.js?v=202612190021';
       return f.arrayBuffer();
     }).then(function (buf) {
-      return PdfPack.convert(window.pdfjsLib, new Uint8Array(buf), { id: id, title: title, subtitle: $('upSub').value.trim(), render: true, template: window.SC_TEMPLATE },
+      return PdfPack.convert(window.pdfjsLib, new Uint8Array(buf), { id: id, title: title, subtitle: $('upSub').value.trim(), render: true, template: window.SC_TEMPLATE, kind: $('upKind').value },
         function (n, N) { setLoading(true, 'جاري قراءة المخطط: صفحة ' + n + ' من ' + N + '…'); });
     }).then(function (p) {
       if (!p.pages.length) throw new Error('ما لگيت صفحات بيها رسم بهذا الملف');
@@ -797,7 +881,7 @@
     if ((b = t.closest('[data-deldiag]'))) {
       var did = b.getAttribute('data-deldiag');
       if (!confirm('تحذف المخطط «' + (titles[did] || did) + '» من السيرفر؟ محد راح يگدر يشوفه بعدها.')) return;
-      var row = ROWS.filter(function (r) { return r.id === did; })[0];
+      var row = ROWS.concat(MROWS).filter(function (r) { return r.id === did; })[0];
       SB.storage.from('packs').remove([row ? row.path : did + '.json']).then(function () { return SB.from('diagrams').delete().eq('id', did); })
         .then(function () { return delPack(did); }).then(function () { D = null; return boot(); });
     }
