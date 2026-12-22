@@ -228,3 +228,10 @@ button.pitem{border:1px solid var(--line)}
 .mstep ul{margin:0;padding:0 34px 12px 14px}
 .mstep li{margin:6px 0}
 .mstep .v{font-family:var(--mono);color:var(--cyan);direction:ltr;unicode-bidi:isolate}
+
+body:not(.tab-start) .hero,body:not(.tab-start) .topbar{display:none}
+body:not(.tab-start) main{padding-top:8px}
+.mhead{background:linear-gradient(160deg,#ff3b2f22,var(--card));border:1px solid #ff3b2f55;border-radius:18px;padding:14px 16px;margin:8px 0 12px;display:flex;gap:12px;align-items:center}
+.mhead .ic{font-size:34px}
+.mhead b{display:block;font-size:19px}
+.mhead small{color:var(--mut)}

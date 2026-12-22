@@ -7,9 +7,9 @@
 <title>دليل مخططات المصاعد</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=202612221735">
+<link rel="stylesheet" href="assets/app.css?v=202612221846">
 </head>
-<body>
+<body class="tab-start">
 <noscript><div style="padding:30px;text-align:center;color:#fff">هذا الدليل يحتاج JavaScript. افتحه بمتصفح (Chrome أو Safari)، مو من داخل واتساب أو تيليگرام أو مدير الملفات.</div></noscript>
 
 <div class="topbar">
@@ -40,8 +40,12 @@
 <main>
 <section id="start" class="on"></section>
 <section id="map">
-  <div class="lock"></div>
-  <h2>كل صفحات المخطط</h2>
+  <h2>صفحات المخطط</h2>
+  <div class="seg" id="pseg">
+    <button type="button" data-pkind="elec"><b>⚡ كهربائي</b><small id="psegE">—</small></button>
+    <button type="button" data-pkind="mech"><b>🏗️ ميكانيكي</b><small id="psegM">—</small></button>
+  </div>
+  <div class="lock" id="mapLock"></div>
   <p class="sub">ابحث بالموضوع أو بالمشكلة، واضغط على الصفحة حتى تفتحها.</p>
   <div class="search"><input id="mapq" type="search" placeholder="باب، فرامل، حريق، بطارية، أزرار..."><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>
   <div class="plist" id="plist"></div>
@@ -153,11 +157,11 @@
   </div>
 </div>
 
-<script src="assets/supabase.js?v=202612221735"></script>
-<script src="assets/config.js?v=202612221735"></script>
-<script src="assets/data.js?v=202612221735"></script>
-<script src="assets/sc-template.js?v=202612221735"></script>
-<script src="assets/pdfpack.js?v=202612221735"></script>
-<script src="assets/app.js?v=202612221735"></script>
+<script src="assets/supabase.js?v=202612221846"></script>
+<script src="assets/config.js?v=202612221846"></script>
+<script src="assets/data.js?v=202612221846"></script>
+<script src="assets/sc-template.js?v=202612221846"></script>
+<script src="assets/pdfpack.js?v=202612221846"></script>
+<script src="assets/app.js?v=202612221846"></script>
 </body>
 </html>

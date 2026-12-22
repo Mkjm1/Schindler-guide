@@ -88,7 +88,7 @@
       [has ? round : '—', 'سلك قابل للتتبّع']
     ].map(function (s) { return '<div class="stat"><b>' + s[0] + '</b><small>' + s[1] + '</small></div>'; }).join('');
     var g = has ? '' : gate();
-    qsa('.lock').forEach(function (l) { l.innerHTML = g; });
+    qsa('.lock').forEach(function (l) { if (l.id !== 'mapLock') l.innerHTML = g; });
     renderStart(); renderPages(); renderChain(); renderFaults(); renderDict(); renderTrace();
     renderFMode();
   }
@@ -123,13 +123,24 @@
       (views || []).map(function (v) { return vbtnArr(v); }).join(' ') + '</div><div class="bd">' + body + '</div></div>';
   }
 
+  var pKind = 'elec'; try { pKind = localStorage.getItem('sg-pkind') || 'elec'; } catch (e) {}
   function renderPages() {
-    if (!D) { $('plist').innerHTML = ''; return; }
-    $('plist').innerHTML = D.pages.map(function (p) {
+    var src = pKind === 'mech' ? M : D;
+    qsa('#pseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-pkind') === pKind); });
+    $('psegE').textContent = D ? D.title : 'ما مختار'; $('psegM').textContent = M ? M.title : 'ما مختار';
+    $('mapLock').innerHTML = src ? '' : (gate() || '<div class="card"><p class="sub" style="margin:0">' + (pKind === 'mech' ? 'ماكو مخطط ميكانيكي مختار. اختاره من تبويب «ميكانيك».' : 'ماكو مخطط كهربائي مختار. اختاره من «البداية».') + '</p></div>');
+    if (!src) { $('plist').innerHTML = ''; return; }
+    var attr = pKind === 'mech' ? 'data-mp' : 'data-p', lbl = pKind === 'mech' ? 'لوحة ' : 'صفحة ';
+    $('plist').innerHTML = src.pages.map(function (p) {
       var k = (p.title + ' ' + p.desc + ' ' + p.keys + ' ' + (p.en || '') + ' ' + p.n).toLowerCase();
-      return '<button type="button" class="pitem" data-p="' + p.n + '" data-k="' + esc(k) + '"><img loading="lazy" src="' + p.thumb + '" alt=""><div><span class="n">صفحة ' + p.n + '</span><b>' + esc(p.title) + '</b><small>' + esc(p.desc || p.en || '') + '</small></div></button>';
+      return '<button type="button" class="pitem" ' + attr + '="' + p.n + '" data-k="' + esc(k) + '"><img loading="lazy" src="' + p.thumb + '" alt=""><div><span class="n">' + lbl + p.n + '</span><b>' + esc(p.title) + '</b><small>' + esc(p.desc || p.en || '') + '</small></div></button>';
     }).join('');
   }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pkind]'); if (!b) return;
+    pKind = b.getAttribute('data-pkind'); try { localStorage.setItem('sg-pkind', pKind); } catch (x) {}
+    $('mapq').value = ''; renderPages();
+  });
 
   function renderChain() {
     var C = D && D.chain;
@@ -216,6 +227,7 @@
   function showTab(s) {
     qsa('#tabs button').forEach(function (x) { x.classList.toggle('on', x.getAttribute('data-s') === s); });
     qsa('main section').forEach(function (x) { x.classList.toggle('on', x.id === s); });
+    document.body.classList.toggle('tab-start', s === 'start');
     try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
   }
 
@@ -728,8 +740,9 @@
     var box = $('mechBox'); if (!box) return;
     if (!SB || !ME || ME.status !== 'approved') { box.innerHTML = gate() || ''; return; }
     var admin = ME.is_admin, h = '';
+    if (M) h += '<div class="mhead"><span class="ic">🏗️</span><div><b>' + esc(M.title) + '</b><small>' + esc(M.subtitle || 'مخطط تركيب ميكانيكي') + ' · ' + M.pages.length + ' لوحات</small></div></div>';
     if (!MROWS.length) { box.innerHTML = '<div class="card"><p class="sub" style="margin:0">' + (admin ? 'ماكو مخطط ميكانيكي بعد. اضغط «⬆ رفع مخطط» واختار ملف الـ PDF، والموقع يتعرف عليه إنه ميكانيكي.' : 'المدير بعده ما رفع مخطط ميكانيكي.') + '</p></div>'; return; }
-    h += MROWS.map(function (r) {
+    if (MROWS.length > 1 || !M) h += '<p class="sub" style="margin:4px 0">المخططات الميكانيكية:</p>' + MROWS.map(function (r) {
       var on = M && M.id === r.id;
       return '<button type="button" class="pcard diag' + (on ? ' on' : '') + '" data-mdiag="' + esc(r.id) + '" style="width:100%;font:inherit;color:inherit;text-align:right;cursor:pointer"><span style="font-size:26px">🏗️</span><span class="tx"><b>' + esc(r.title) + '</b><small>' + esc(r.subtitle || '') + '</small></span>' + (on ? '<span class="chip" style="color:var(--grn)">مفتوح</span>' : '<span class="view">فتح</span>') + '</button>';
     }).join('');
@@ -768,7 +781,7 @@
   }
   document.addEventListener('click', function (e) {
     var b;
-    if ((b = e.target.closest('[data-mdiag]'))) { var id = b.getAttribute('data-mdiag'); try { localStorage.setItem('sg-mech', id); } catch (x) {} mLift = 0; loadMech(id).then(renderMech); return; }
+    if ((b = e.target.closest('[data-mdiag]'))) { var id = b.getAttribute('data-mdiag'); try { localStorage.setItem('sg-mech', id); } catch (x) {} mLift = 0; loadMech(id).then(function () { renderMech(); renderPages(); }); return; }
     if ((b = e.target.closest('[data-mlift]'))) { mLift = +b.getAttribute('data-mlift'); renderMech(); return; }
     if ((b = e.target.closest('[data-mp]'))) { openMechPage(+b.getAttribute('data-mp')); return; }
   });
@@ -792,7 +805,7 @@
       var wm = null; try { wm = localStorage.getItem('sg-mech'); } catch (e) {}
       if (!MROWS.some(function (r) { return r.id === wm; })) wm = MROWS.length ? MROWS[0].id : null;
       return wm ? loadMech(wm) : (M = null);
-    }).then(function () { renderSelector(); refreshStart(); renderFC(); renderMech(); });
+    }).then(function () { renderSelector(); refreshStart(); renderFC(); renderMech(); renderPages(); });
   }
   function validate(p) {
     if (!p || p.format !== 'schindler-guide-pack' || !p.id || !p.pages) throw new Error('هذا الملف مو حزمة مخطط صالحة. سوّيه بأداة build_pack.py');
