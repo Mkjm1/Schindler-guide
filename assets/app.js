@@ -123,11 +123,9 @@
       (views || []).map(function (v) { return vbtnArr(v); }).join(' ') + '</div><div class="bd">' + body + '</div></div>';
   }
 
-  var pKind = 'elec'; try { pKind = localStorage.getItem('sg-pkind') || 'elec'; } catch (e) {}
+  var pKind = 'elec'; /* الصفحات للمخطط الكهربائي بس؛ الميكانيكي بقسمه */
   function renderPages() {
     var src = pKind === 'mech' ? M : D;
-    qsa('#pseg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-pkind') === pKind); });
-    $('psegE').textContent = D ? D.title : 'ما مختار'; $('psegM').textContent = M ? M.title : 'ما مختار';
     $('mapLock').innerHTML = src ? '' : (gate() || '<div class="card"><p class="sub" style="margin:0">' + (pKind === 'mech' ? 'ماكو مخطط ميكانيكي مختار. اختاره من تبويب «ميكانيك».' : 'ماكو مخطط كهربائي مختار. اختاره من «البداية».') + '</p></div>');
     if (!src) { $('plist').innerHTML = ''; return; }
     var attr = pKind === 'mech' ? 'data-mp' : 'data-p', lbl = pKind === 'mech' ? 'لوحة ' : 'صفحة ';
