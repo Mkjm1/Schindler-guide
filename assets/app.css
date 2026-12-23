@@ -235,3 +235,35 @@ body:not(.tab-start) main{padding-top:8px}
 .mhead .ic{font-size:34px}
 .mhead b{display:block;font-size:19px}
 .mhead small{color:var(--mut)}
+
+/* كتاب الأعطال العامة */
+.fcbar{flex-wrap:wrap;margin:8px 0}
+.fgt{margin:18px 0 8px;font-size:16px}
+.fgt small{color:var(--mut);font-weight:400}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
+.fgrp,.frow{font:inherit;color:inherit;text-align:start;cursor:pointer;background:linear-gradient(160deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:14px}
+.fgrp{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px}
+.fgrp .rg{font-family:var(--mono);font-size:12.5px;font-weight:700;color:var(--red2)}
+.fgrp small,.fgrp em{color:var(--mut);font-size:12px;font-style:normal}
+.frow{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;margin:7px 0;min-height:52px}
+.frow .cd,.fhead .cd{font-family:var(--mono);font-weight:700;direction:ltr;background:#ff3b2f22;color:var(--red2);border:1px solid #ff3b2f55;border-radius:10px;padding:2px 9px;flex:0 0 auto}
+.frow .tx{flex:1;min-width:0;display:block}
+.frow .tx b,.frow .tx small{display:block;text-align:left;overflow-wrap:anywhere}
+.frow .tx small{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow i{font-style:normal;color:var(--mut);font-size:20px}
+.frow:active,.fgrp:active{border-color:var(--red2)}
+.fback{margin:4px 0 6px}
+.fhead{margin:8px 0 12px}
+.fhead h3{font-size:23px;margin:8px 0 2px;text-align:right;overflow-wrap:anywhere}
+.fhead small{color:var(--mut)}
+.fsec h3 small{color:var(--mut);font-weight:400;font-size:12px}
+.txt.en{white-space:pre-line;text-align:left;color:#dfe3f5;overflow-wrap:anywhere;line-height:1.6}
+.txt.en.cause{border-left:3px solid var(--amb);padding-left:10px}
+.txt.en.sol{border-left:3px solid var(--grn);padding-left:10px}
+.fact{display:flex;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.fact:first-of-type{border-top:0}
+.fact>.n{flex:0 0 26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#ffffff14;font-size:13px;font-weight:700}
+.fact>div{flex:1;min-width:0}
+.fact .lbl{font-size:12.5px;color:var(--mut);font-weight:700;margin:4px 0 3px}
+.fnav{display:flex;justify-content:space-between;gap:8px;margin:14px 0}
+.lk{font:inherit;color:#7db4ff;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}

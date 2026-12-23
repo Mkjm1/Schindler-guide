@@ -555,7 +555,7 @@
 
   /* ---------------- Supabase: login, approval, diagrams ---------------- */
   var GICON = '<svg viewBox="0 0 24 24" style="width:16px;height:16px"><path fill="#fff" stroke="none" d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 0 0 0 9.2L6.4 14zM12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.4L6.4 10C7.2 7.7 9.4 5.9 12 5.9z"/></svg>';
-  var SB = null, USER = null, ME = null, ROWS = [], MROWS = [], M = null;
+  var SB = null, USER = null, ME = null, ROWS = [], MROWS = [], FROWS = [], M = null;
   try { if (window.supabase && window.CFG) SB = window.supabase.createClient(CFG.url, CFG.key); } catch (e) { SB = null; }
 
   function gate() {
@@ -580,9 +580,9 @@
       if (rest.length) h += '<div class="card"><h3>المستخدمين</h3>' + rest.map(function (u) {
         return row(u, u.status === 'approved' ? '<span class="chip" style="color:var(--grn)">مسموح</span><button type="button" class="view ghost" data-reject="' + u.id + '">سحب</button>' : '<span class="chip">مرفوض</span><button type="button" class="view ghost" data-approve="' + u.id + '">موافقة</button>');
       }).join('') + '</div>';
-      var ALLR = ROWS.concat(MROWS);
-      if (ALLR.length) h += '<div class="card"><h3>المخططات على السيرفر</h3>' + ALLR.map(function (d) {
-        return row({ name: (d.kind === 'mech' ? '🏗️ ' : '⚡ ') + d.title, email: d.id + ' · ' + new Date(d.updated_at).toLocaleDateString('ar-IQ') }, '<button type="button" class="view ghost" data-deldiag="' + esc(d.id) + '">حذف</button>');
+      var ALLR = ROWS.concat(MROWS, FROWS);
+      if (ALLR.length) h += '<div class="card"><h3>الملفات على السيرفر</h3>' + ALLR.map(function (d) {
+        return row({ name: (d.kind === 'mech' ? '🏗️ ' : d.kind === 'faults' ? '🛠️ ' : '⚡ ') + d.title, email: d.id + ' · ' + new Date(d.updated_at).toLocaleDateString('ar-IQ') }, '<button type="button" class="view ghost" data-deldiag="' + esc(d.id) + '">حذف</button>');
       }).join('') + '<p class="sub" style="margin:6px 0 0">لتحديث مخطط، ارفع حزمته من جديد بنفس الـ id.</p></div>';
       return h;
     });
@@ -609,11 +609,11 @@
     }).catch(function () {});
   }
   function loadRows() {
-    ROWS = []; MROWS = [];
+    ROWS = []; MROWS = []; FROWS = [];
     if (!SB || !ME || ME.status !== 'approved') return Promise.resolve();
     return SB.from('diagrams').select('id,title,subtitle,path,updated_at,kind').order('title').then(function (r) {
       var all = r.data || []; all.forEach(function (d) { titles[d.id] = d.title; });
-      ROWS = all.filter(function (d) { return d.kind !== 'mech'; }); MROWS = all.filter(function (d) { return d.kind === 'mech'; });
+      ROWS = all.filter(function (d) { return d.kind !== 'mech' && d.kind !== 'faults'; }); FROWS = all.filter(function (d) { return d.kind === 'faults'; }); MROWS = all.filter(function (d) { return d.kind === 'mech'; });
     });
   }
   function openDiagram(id) {
@@ -660,26 +660,129 @@
     if (!SB || !ME || ME.status !== 'approved') return Promise.resolve();
     return SB.from('fault_codes').select('id,code,title,cause,solution,updated_at').order('code').then(function (r) { FC = r.data || []; });
   }
+  /* كتاب الأعطال: أقسام ← أسماء الأعطال ← صفحة العطل */
+  var FB = null, FBX = {}, fbV = { v: 'home' }, fbScroll = {};
+  var GAR = { 'Travel Control': 'التحكم بالحركة', 'Variodyn E': 'نظام Variodyn E', 'Door Control': 'التحكم بالباب', 'Varidor70 Door Drive': 'محرك الباب Varidor70', 'Lift': 'المصعد', 'MC PVF': 'التحكم بالمحرك PVF', 'MC PVEC': 'التحكم بالمحرك PVEC', 'Magnetek': 'Magnetek', 'Varidor35 Door Drive': 'محرك الباب Varidor35', 'IO': 'المداخل والمخارج', 'CPU': 'المعالج', 'LON': 'شبكة LON', 'BIO2': 'BIO2', 'CAN': 'شبكة CAN', 'VF': 'مغيّر التردد VF', 'Travel Control Ext': 'التحكم بالحركة (إضافي)', 'Load Measurement': 'قياس الحمل', 'MOSIS': 'نظام MOSIS', 'SALSIS': 'نظام SALSIS', 'Drive Ext': 'المحرك (إضافي)', 'VarioDSW TC MC Master': 'VarioDSW', 'Remote Monitoring': 'المراقبة عن بعد', 'Remote Alarm': 'الإنذار عن بعد', 'Status': 'رسائل الحالة' };
+  function setBook(p) {
+    FB = p; FBX = {}; if (!p) return;
+    p.faults.forEach(function (f, i) {
+      f.i = i; FBX[f.code] = f;
+      f.g = p.groups.filter(function (g) { return +f.code >= g.from && +f.code <= g.to; })[0] || null;
+      f.q = [f.title, f.desc, f.extra, f.source, (f.acts || []).map(function (a) { return a.join(' '); }).join(' ')].join(' ').toLowerCase();
+    });
+  }
+  function loadBook() {
+    var row = FROWS[0]; if (!row) { setBook(null); return Promise.resolve(); }
+    return getPack(row.id).catch(function () {}).then(function (c) {
+      if (c && c._updated === row.updated_at) { setBook(c); return; }
+      return SB.storage.from('packs').download(row.path).then(function (r) { if (r.error) throw r.error; return r.data.text(); }).then(function (t) {
+        var p = validate(JSON.parse(t)); p._updated = row.updated_at;
+        return putPack(p).catch(function () {}).then(function () { setBook(p); });
+      }).catch(function (e) { setBook(c || null); if (!c) toastMain('ما گدرت أنزّل قائمة الأعطال: ' + (e && e.message ? e.message : '')); });
+    });
+  }
+  function fbKey(v) { return v.v + ':' + (v.k === undefined ? '' : v.k); }
+  function fbGo(v) {
+    fbScroll[fbKey(fbV)] = window.pageYOffset;
+    v.d = (fbV.d || 0) + 1; fbV = v;
+    try { history.pushState({ fb: v }, ''); } catch (e) {}
+    renderFC(); window.scrollTo(0, 0);
+  }
+  function fbBack() {
+    if (fbV.d && history.state && history.state.fb) { history.back(); return; }
+    var f = fbV.v === 'code' && FBX[fbV.k]; fbV = f && f.g ? { v: 'group', k: f.g.from } : { v: 'home' }; renderFC(); window.scrollTo(0, 0);
+  }
+  window.addEventListener('popstate', function (e) {
+    fbV = e.state && e.state.fb ? e.state.fb : { v: 'home' }; renderFC();
+    if ($('fault').classList.contains('on')) window.scrollTo(0, fbScroll[fbKey(fbV)] || 0);
+  });
+  function fbRow(f) {
+    return '<button type="button" class="frow" data-fb="' + f.code + '"><span class="cd">' + f.code + '</span><span class="tx"><b dir="ltr">' + esc(f.title) + '</b><small dir="ltr">' + esc((f.desc || f.extra || '').split('\n')[0]) + '</small></span><i>‹</i></button>';
+  }
+  function fcCard(f, open) {
+    return '<details class="fcode"' + (open ? ' open' : '') + '><summary><span class="cd">' + esc(f.code) + '</span><b>' + esc(f.title) + '</b></summary><div class="in">' +
+      (f.cause ? '<div class="lbl">سبب العطل</div><div class="txt cause">' + esc(f.cause) + '</div>' : '') +
+      (f.solution ? '<div class="lbl">طريقة الحل</div><div class="txt sol">' + esc(f.solution) + '</div>' : '') +
+      (ME && ME.is_admin ? '<div style="display:flex;gap:6px;margin-top:10px"><button type="button" class="view ghost" data-fcedit="' + f.id + '">تعديل</button><button type="button" class="view ghost" data-fcdel="' + f.id + '">حذف</button></div>' : '') +
+      '</div></details>';
+  }
+  function fbFind(q) {
+    var num = /^\d+$/.test(q) ? +q : null, out = [];
+    FB.faults.forEach(function (f) {
+      var t = f.title.toLowerCase(), s = 0;
+      if (num !== null && +f.code === num) s = 100;
+      else if (num !== null && f.code.indexOf(q) >= 0) s = 60;
+      else if (t === q) s = 90; else if (t.indexOf(q) === 0) s = 70; else if (t.indexOf(q) >= 0) s = 50;
+      else if (q.length > 1 && f.q.indexOf(q) >= 0) s = 20;
+      if (s) out.push([s, f]);
+    });
+    return out.sort(function (a, b) { return b[0] - a[0] || a[1].i - b[1].i; }).map(function (x) { return x[1]; });
+  }
+  function fbTxt(t) {
+    return esc(t).replace(/General Information/g, FB.info ? '<button type="button" class="lk" data-fbinfo="1">General Information</button>' : 'General Information')
+      .replace(/\b((?:error|message|event)s?(?: message| id)?s?:?\s+#?)(\d{4})\b/gi, function (m, a, c) { return FBX[c] ? a + '<button type="button" class="lk" data-fb="' + c + '">' + c + '</button>' : m; });
+  }
+  function fbSec(t, en, v, cls) { return v ? '<div class="card fsec"><h3>' + t + ' <small dir="ltr">' + en + '</small></h3><div class="txt en ' + (cls || '') + '" dir="ltr">' + fbTxt(v) + '</div></div>' : ''; }
+  function fbDetail(f) {
+    var g = f.g, h = '<div class="fhead"><span class="cd">' + f.code + '</span><h3 dir="ltr">' + esc(f.title) + '</h3>' + (g ? '<small>' + esc(GAR[g.t] || g.t) + '</small>' : '') + '</div>';
+    h += fbSec('شنو يعني هذا العطل', 'Description', f.desc || f.summary);
+    if (f.acts && f.acts.length) h += '<div class="card fsec"><h3>الأسباب والإجراءات <small dir="ltr">Causes and Actions</small></h3>' + f.acts.map(function (a, i) {
+      return '<div class="fact"><span class="n">' + (i + 1) + '</span><div>' + (a[0] ? '<div class="lbl">السبب المحتمل</div><div class="txt en cause" dir="ltr">' + fbTxt(a[0]) + '</div>' : '') +
+        (a[1] ? '<div class="lbl">الإجراء</div><div class="txt en sol" dir="ltr">' + fbTxt(a[1]) + '</div>' : '') + '</div></div>';
+    }).join('') + '</div>';
+    else h += '<div class="card fsec"><p class="sub" style="margin:0">' + (f.page ? 'الملف الأصلي ما كاتب أسباب أو إجراءات لهذا الرمز.' : 'هذا الرمز مذكور بالفهرس بس، وصفحة تفاصيله ناقصة من الملف الأصلي.') + '</p></div>';
+    h += fbSec('معلومات إضافية', 'Extra Info', f.extra) + fbSec('معلومات أكثر', 'Further Information', f.further) + fbSec('المصدر', 'Source ID', f.source);
+    var L = FB.faults, p = L[f.i - 1], n = L[f.i + 1];
+    h += '<div class="fnav">' + (p ? '<button type="button" class="view ghost" data-fbr="' + p.code + '">السابق <span dir="ltr">' + p.code + '</span></button>' : '<span></span>') + (n ? '<button type="button" class="view ghost" data-fbr="' + n.code + '">التالي <span dir="ltr">' + n.code + '</span></button>' : '') + '</div>';
+    return h + '<p class="sub" style="font-size:12.5px">' + (f.page ? 'المصدر: صفحة ' + f.page + ' من ملف الأعطال. ' : '') + 'الإجراءات للفنيين المخوّلين، وحسب تعليمات السلامة.</p>';
+  }
+  function fbList() {
+    var admin = ME && ME.is_admin, q = fcQ.trim().toLowerCase(), h = '';
+    var mine = FC.filter(function (f) { return !q || [f.code, f.title, f.cause, f.solution].join(' ').toLowerCase().indexOf(q) >= 0; });
+    if (q) {
+      var L = FB ? fbFind(q) : [];
+      if (!L.length && !mine.length) return '<p class="sub">ماكو عطل يطابق البحث.</p>';
+      return mine.map(function (f) { return fcCard(f, mine.length <= 3); }).join('') + (FB ? '<p class="sub">' + L.length + ' نتيجة' + (L.length > 80 ? '، هاي أول 80. زيد كلمة حتى تضيق.' : '') + '</p>' : '') + L.slice(0, 80).map(fbRow).join('');
+    }
+    if (mine.length) h += '<h3 class="fgt">أعطال ضافها المدير</h3>' + mine.map(function (f) { return fcCard(f); }).join('');
+    if (FB) {
+      h += '<h3 class="fgt">أقسام الأعطال (' + FB.faults.length + ' رمز)</h3><div class="fgrid">' + FB.groups.map(function (g) {
+        var n = FB.faults.filter(function (f) { return f.g === g; }).length; if (!n) return '';
+        return '<button type="button" class="fgrp" data-fbg="' + g.from + '"><span class="rg" dir="ltr">' + g.from + ' – ' + g.to + '</span><b>' + esc(GAR[g.t] || g.t) + '</b><small dir="ltr">' + esc(g.t) + '</small><em>' + n + ' عطل</em></button>';
+      }).join('') + '</div>';
+    } else h += '<div class="card"><p class="sub" style="margin:0">' + (admin ? 'قائمة الأعطال بعدها ما مرفوعة. اضغط «⬆ رفع ملف الأعطال» واختار الملف، والموقع يقرا كل الرموز لوحده.' : mine.length ? 'قائمة الأعطال الكاملة بعدها ما مرفوعة.' : 'المدير بعده ما ضاف أعطال.') + '</p></div>';
+    return h;
+  }
   function renderFC() {
     var box = $('fcBox'), admin = ME && ME.is_admin;
     if (!SB || !ME || ME.status !== 'approved') { box.innerHTML = ''; return; }
-    var q = fcQ.trim().toLowerCase();
-    var L = FC.filter(function (f) { return !q || [f.code, f.title, f.cause, f.solution].join(' ').toLowerCase().indexOf(q) >= 0; });
-    var h = '<div class="fcbar"><div class="search"><input id="fcq" type="search" placeholder="ابحث بالرمز أو العطل…" value="' + esc(fcQ) + '"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>' +
-      (admin ? '<button type="button" class="view" id="fcAdd">＋ إضافة عطل</button>' : '') + '</div>';
-    if (!FC.length) h += '<div class="card"><p class="sub" style="margin:0">' + (admin ? 'ماكو أعطال بعد. اضغط «＋ إضافة عطل» حتى تضيف أول عطل.' : 'المدير بعده ما ضاف أعطال.') + '</p></div>';
-    else if (!L.length) h += '<p class="sub">ماكو عطل يطابق البحث.</p>';
-    h += L.map(function (f) {
-      return '<details class="fcode"' + (q && L.length <= 3 ? ' open' : '') + '><summary><span class="cd">' + esc(f.code) + '</span><b>' + esc(f.title) + '</b></summary><div class="in">' +
-        (f.cause ? '<div class="lbl">سبب العطل</div><div class="txt cause">' + esc(f.cause) + '</div>' : '') +
-        (f.solution ? '<div class="lbl">طريقة الحل</div><div class="txt sol">' + esc(f.solution) + '</div>' : '') +
-        (admin ? '<div style="display:flex;gap:6px;margin-top:10px"><button type="button" class="view ghost" data-fcedit="' + f.id + '">تعديل</button><button type="button" class="view ghost" data-fcdel="' + f.id + '">حذف</button></div>' : '') +
-        '</div></details>';
-    }).join('');
-    box.innerHTML = h;
-    var inp = $('fcq');
-    if (inp) inp.addEventListener('input', function () { fcQ = this.value; var pos = this.selectionStart; renderFC(); var n = $('fcq'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} });
+    var back = '<button type="button" class="view ghost fback" data-fbback="1">→ رجوع</button>', f, g;
+    $('fcIntro').classList.toggle('hidden', !!FB && fbV.v !== 'home');
+    if (FB && fbV.v === 'code' && (f = FBX[fbV.k])) { box.innerHTML = back + fbDetail(f); return; }
+    if (FB && fbV.v === 'info') { box.innerHTML = back + '<div class="card fsec"><h3 dir="ltr">General Information</h3><div class="txt en" dir="ltr">' + esc(FB.info || '') + '</div></div>'; return; }
+    if (FB && fbV.v === 'group' && (g = FB.groups.filter(function (x) { return x.from === fbV.k; })[0])) {
+      var L = FB.faults.filter(function (x) { return x.g === g; });
+      box.innerHTML = back + '<h3 class="fgt">' + esc(GAR[g.t] || g.t) + ' <small dir="ltr">' + g.from + ' – ' + g.to + '</small></h3>' + L.map(fbRow).join(''); return;
+    }
+    box.innerHTML = '<div class="search"><input id="fcq" type="search" placeholder="رمز العطل أو اسمه، مثل 8 أو SB_Fault" value="' + esc(fcQ) + '"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>' +
+      (admin ? '<div class="fcbar"><button type="button" class="view" id="fcAdd">＋ إضافة عطل</button><button type="button" class="view ghost" id="fbUp">⬆ ' + (FB ? 'تحديث ملف الأعطال' : 'رفع ملف الأعطال') + '</button></div>' : '') + '<div id="fcList">' + fbList() + '</div>';
+    $('fcq').addEventListener('input', function () { fcQ = this.value; $('fcList').innerHTML = fbList(); });
   }
+  document.addEventListener('click', function (e) {
+    var t = e.target, b;
+    if (t.closest('[data-fbback]')) fbBack();
+    else if ((b = t.closest('[data-fbg]'))) fbGo({ v: 'group', k: +b.getAttribute('data-fbg') });
+    else if ((b = t.closest('[data-fb]'))) fbGo({ v: 'code', k: b.getAttribute('data-fb') });
+    else if ((b = t.closest('[data-fbr]'))) { fbV = { v: 'code', k: b.getAttribute('data-fbr'), d: fbV.d }; try { history.replaceState({ fb: fbV }, ''); } catch (x) {} renderFC(); window.scrollTo(0, 0); }
+    else if (t.closest('[data-fbinfo]')) fbGo({ v: 'info' });
+    else if (t.closest('#fbUp')) $('fbFile').click();
+  });
+  $('fbFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+    setLoading(true, 'جاري التعرف على الملف…');
+    isFaultBook(f).then(function (y) { if (y) return convertBook(f); setLoading(false); toastMain('هذا الملف مو قائمة أعطال (Error Help).'); })
+      .catch(function (e) { setLoading(false); toastMain('ما گدرت أقرا الملف: ' + (e && e.message ? e.message : e)); });
+  });
   function openFC(f) {
     fcEdit = f ? f.id : null;
     $('fcHead').textContent = f ? 'تعديل العطل' : 'إضافة عطل';
@@ -795,7 +898,9 @@
         return listPacks().then(function (ids) {
           if (SB && !USER) { usePack(null); return; }
           if (!ids.length) { usePack(null); return; }
-          return getPack(ids[0]).then(usePack);
+          return Promise.all(ids.map(getPack)).then(function (ps) {
+            usePack(ps.filter(function (p) { return p && p.pages && p.kind !== 'mech' && p.kind !== 'faults'; })[0] || null);
+          });
         });
       }
       usePack(null);
@@ -803,27 +908,28 @@
       var wm = null; try { wm = localStorage.getItem('sg-mech'); } catch (e) {}
       if (!MROWS.some(function (r) { return r.id === wm; })) wm = MROWS.length ? MROWS[0].id : null;
       return wm ? loadMech(wm) : (M = null);
-    }).then(function () { renderSelector(); refreshStart(); renderFC(); renderMech(); renderPages(); });
+    }).then(loadBook).then(function () { renderSelector(); refreshStart(); renderFC(); renderMech(); renderPages(); });
   }
   function validate(p) {
-    if (!p || p.format !== 'schindler-guide-pack' || !p.id || !p.pages) throw new Error('هذا الملف مو حزمة مخطط صالحة. سوّيه بأداة build_pack.py');
+    if (!p || p.format !== 'schindler-guide-pack' || !p.id || !(p.pages || (p.kind === 'faults' && p.faults))) throw new Error('هذا الملف مو حزمة مخطط صالحة. سوّيه بأداة build_pack.py');
     if (!/^[A-Za-z0-9_\-]+$/.test(p.id)) throw new Error('الـ id لازم يكون حروف إنكليزية وأرقام بس');
     return p;
   }
 
   /* admin: upload a pack */
   /* admin: upload a PDF (converted here in the browser) or a ready pack (.json) */
+  var KINDS = { elec: 1, mech: 1, faults: 1 };
   function uploadPack(p) {
     var path = p.id + '.json', blob = new Blob([JSON.stringify(p)], { type: 'application/json' });
-    setLoading(true, 'جاري رفع المخطط للسيرفر… (' + (blob.size / 1048576).toFixed(1) + ' MB)');
+    setLoading(true, (p.kind === 'faults' ? 'جاري رفع قائمة الأعطال… (' : 'جاري رفع المخطط للسيرفر… (') + (blob.size / 1048576).toFixed(1) + ' MB)');
     return SB.storage.from('packs').upload(path, blob, { upsert: true, contentType: 'application/json' }).then(function (r) {
       if (r.error) throw r.error;
-      return SB.from('diagrams').upsert({ id: p.id, kind: p.kind === 'mech' ? 'mech' : 'elec', title: p.title, subtitle: p.subtitle || '', path: path, size: blob.size, updated_at: new Date().toISOString(), uploaded_by: USER.id });
+      return SB.from('diagrams').upsert({ id: p.id, kind: KINDS[p.kind] ? p.kind : 'elec', title: p.title, subtitle: p.subtitle || '', path: path, size: blob.size, updated_at: new Date().toISOString(), uploaded_by: USER.id });
     }).then(function (r) {
       if (r.error) throw r.error;
-      try { localStorage.setItem(p.kind === 'mech' ? 'sg-mech' : 'sg-cur', p.id); } catch (e) {}
+      try { if (p.kind === 'faults') { fMode = 'gen'; localStorage.setItem('sg-fmode', 'gen'); } else localStorage.setItem(p.kind === 'mech' ? 'sg-mech' : 'sg-cur', p.id); } catch (e) {}
       return delPack(p.id).catch(function () {});
-    }).then(function () { setLoading(false); D = null; M = null; return boot(); }).then(function () { showTab(p.kind === 'mech' ? 'mech' : 'start'); })
+    }).then(function () { setLoading(false); D = null; M = null; return boot(); }).then(function () { if (p.kind === 'faults') renderFMode(); showTab(p.kind === 'mech' ? 'mech' : p.kind === 'faults' ? 'fault' : 'start'); })
       .catch(function (e) { setLoading(false); toastMain('ما گدرت أرفع المخطط: ' + (e && e.message ? e.message : e)); });
   }
   function loadScript(src) {
@@ -843,14 +949,34 @@
     var r = ROWS.concat(MROWS).filter(function (x) { return x.id === this.value; }, this)[0];
     if (r) { $('upTitle').value = r.title; $('upSub').value = r.subtitle || ''; }
   });
+  function pdfReady() {
+    return (window.pdfjsLib ? Promise.resolve() : loadScript('assets/pdf.min.js?v=202612190021')).then(function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'assets/pdf.worker.min.js?v=202612190021';
+    });
+  }
+  /* هل الملف كتاب أعطال (Error Help)؟ نعرفه من أول صفحة */
+  function isFaultBook(f) {
+    var doc = null;
+    return pdfReady().then(function () { return f.arrayBuffer(); }).then(function (buf) { return window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise; })
+      .then(function (d) { doc = d; return d.getPage(1); }).then(function (pg) { return pg.getTextContent(); })
+      .then(function (t) { if (doc.destroy) doc.destroy(); return FaultBook.isBook(t.items.map(function (i) { return i.str; }).join(' ')); });
+  }
+  function convertBook(f) {
+    setLoading(true, 'جاري قراءة ملف الأعطال…');
+    return pdfReady().then(function () { return f.arrayBuffer(); }).then(function (buf) {
+      return FaultBook.convert(window.pdfjsLib, new Uint8Array(buf), { id: FROWS.length ? FROWS[0].id : 'error-help', title: 'قائمة الأعطال العامة', subtitle: 'Schindler Error Help' },
+        function (n, N) { setLoading(true, 'جاري قراءة الأعطال: صفحة ' + n + ' من ' + N + '…'); });
+    }).then(function (p) {
+      if (!p.faults.length) throw new Error('ما لگيت أعطال بهذا الملف');
+      return uploadPack(p);
+    }).catch(function (e) { setLoading(false); toastMain('ما گدرت أقرا ملف الأعطال: ' + (e && e.message ? e.message : e)); });
+  }
   function convertPdf() {
     var f = pendingPdf, title = $('upTitle').value.trim() || ('مخطط ' + new Date().toLocaleDateString('ar-IQ')), target = $('upTarget').value;
     var id = target || ('d' + Date.now().toString(36));
     $('upModal').classList.remove('on');
     setLoading(true, 'جاري تجهيز قارئ PDF…');
-    var ready = window.pdfjsLib ? Promise.resolve() : loadScript('assets/pdf.min.js?v=202612190021');
-    ready.then(function () {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'assets/pdf.worker.min.js?v=202612190021';
+    pdfReady().then(function () {
       return f.arrayBuffer();
     }).then(function (buf) {
       return PdfPack.convert(window.pdfjsLib, new Uint8Array(buf), { id: id, title: title, subtitle: $('upSub').value.trim(), render: true, template: window.SC_TEMPLATE, kind: $('upKind').value },
@@ -862,7 +988,11 @@
   }
   $('addFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
-    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { openUpModal(f); return; }
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') {
+      setLoading(true, 'جاري التعرف على الملف…');
+      isFaultBook(f).catch(function () { return false; }).then(function (y) { setLoading(false); if (y) convertBook(f); else openUpModal(f); });
+      return;
+    }
     setLoading(true, 'جاري قراءة الملف…');
     f.text().then(function (txt) { return uploadPack(validate(JSON.parse(txt))); })
       .catch(function (e) { setLoading(false); toastMain('هذا الملف مو مخطط PDF ولا حزمة صالحة: ' + (e && e.message ? e.message : e)); });
@@ -891,8 +1021,8 @@
     }
     if ((b = t.closest('[data-deldiag]'))) {
       var did = b.getAttribute('data-deldiag');
-      if (!confirm('تحذف المخطط «' + (titles[did] || did) + '» من السيرفر؟ محد راح يگدر يشوفه بعدها.')) return;
-      var row = ROWS.concat(MROWS).filter(function (r) { return r.id === did; })[0];
+      if (!confirm('تحذف «' + (titles[did] || did) + '» من السيرفر؟ محد راح يگدر يشوفه بعدها.')) return;
+      var row = ROWS.concat(MROWS, FROWS).filter(function (r) { return r.id === did; })[0];
       SB.storage.from('packs').remove([row ? row.path : did + '.json']).then(function () { return SB.from('diagrams').delete().eq('id', did); })
         .then(function () { return delPack(did); }).then(function () { D = null; return boot(); });
     }
