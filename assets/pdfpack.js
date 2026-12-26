@@ -206,7 +206,7 @@
       var n = best >= 0 ? seg2net[best] : undefined, m = REF.exec(t);
       if (m || (bd >= 6 && LAB.test(t))) {
         var bn = null, be = 1e9;
-        endpts.forEach(function (e) { var dx = Math.abs(e[0] - cx), dy = Math.abs(e[1] - cy); if ((dx < 6 && dy < 34) || (dy < 6 && dx < 34)) { if (dx + dy < be) { be = dx + dy; bn = e[2]; } } });
+        endpts.forEach(function (e) { var dx = Math.abs(e[0] - cx), dy = Math.abs(e[1] - cy); if ((dx < 6 && dy < 48) || (dy < 6 && dx < 48)) { if (dx + dy < be) { be = dx + dy; bn = e[2]; } } });
         if (bn !== null) {
           if (m) info[bn].ref.push([+m[1], +m[2]]);
           else if (!PIN.test(t) && !/^\d+$/.test(t)) info[bn].lab.push(t);
