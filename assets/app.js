@@ -661,14 +661,18 @@
     return SB.from('fault_codes').select('id,code,title,cause,solution,updated_at').order('code').then(function (r) { FC = r.data || []; });
   }
   /* كتاب الأعطال: أقسام ← أسماء الأعطال ← صفحة العطل */
-  var FB = null, FBX = {}, fbV = { v: 'home' }, fbScroll = {};
+  var FB = null, FBX = {}, fbAr = false, fbV = { v: 'home' }, fbScroll = {};
   var GAR = { 'Travel Control': 'التحكم بالحركة', 'Variodyn E': 'نظام Variodyn E', 'Door Control': 'التحكم بالباب', 'Varidor70 Door Drive': 'محرك الباب Varidor70', 'Lift': 'المصعد', 'MC PVF': 'التحكم بالمحرك PVF', 'MC PVEC': 'التحكم بالمحرك PVEC', 'Magnetek': 'Magnetek', 'Varidor35 Door Drive': 'محرك الباب Varidor35', 'IO': 'المداخل والمخارج', 'CPU': 'المعالج', 'LON': 'شبكة LON', 'BIO2': 'BIO2', 'CAN': 'شبكة CAN', 'VF': 'مغيّر التردد VF', 'Travel Control Ext': 'التحكم بالحركة (إضافي)', 'Load Measurement': 'قياس الحمل', 'MOSIS': 'نظام MOSIS', 'SALSIS': 'نظام SALSIS', 'Drive Ext': 'المحرك (إضافي)', 'VarioDSW TC MC Master': 'VarioDSW', 'Remote Monitoring': 'المراقبة عن بعد', 'Remote Alarm': 'الإنذار عن بعد', 'Status': 'رسائل الحالة' };
+  try { fbAr = localStorage.getItem('sg-fbar') === '1'; } catch (e) {}
+  function hasAr() { return !!(FB && FB.faults.some(function (f) { return f.ar; })); }
+  function arOn() { return fbAr && hasAr(); }
+  function trBtn() { return hasAr() ? '<button type="button" class="view' + (fbAr ? ' ghost' : '') + '" data-fbtr="1">🌐 ' + (fbAr ? 'English' : 'ترجمة للعربي') + '</button>' : ''; }
   function setBook(p) {
     FB = p; FBX = {}; if (!p) return;
     p.faults.forEach(function (f, i) {
       f.i = i; FBX[f.code] = f;
       f.g = p.groups.filter(function (g) { return +f.code >= g.from && +f.code <= g.to; })[0] || null;
-      f.q = [f.title, f.desc, f.extra, f.source, (f.acts || []).map(function (a) { return a.join(' '); }).join(' ')].join(' ').toLowerCase();
+      f.q = [f.title, f.desc, f.extra, f.source, (f.acts || []).map(function (a) { return a.join(' '); }).join(' '), f.ar ? (f.ar.t || '') + ' ' + (f.ar.acts || []).map(function (a) { return a.join(' '); }).join(' ') : ''].join(' ').toLowerCase();
     });
   }
   function loadBook() {
@@ -697,7 +701,7 @@
     if ($('fault').classList.contains('on')) window.scrollTo(0, fbScroll[fbKey(fbV)] || 0);
   });
   function fbRow(f) {
-    return '<button type="button" class="frow" data-fb="' + f.code + '"><span class="cd">' + f.code + '</span><span class="tx"><b dir="ltr">' + esc(f.title) + '</b><small dir="ltr">' + esc((f.desc || f.extra || '').split('\n')[0]) + '</small></span><i>‹</i></button>';
+    return '<button type="button" class="frow" data-fb="' + f.code + '"><span class="cd">' + f.code + '</span><span class="tx">' + (arOn() && f.ar && f.ar.t ? '<b class="ar">' + esc(f.ar.t) + '</b><small dir="ltr" class="arsub">' + esc(f.title) + '</small>' : '<b dir="ltr">' + esc(f.title) + '</b><small dir="ltr">' + esc((f.desc || f.extra || '').split('\n')[0]) + '</small>') + '</span><i>‹</i></button>';
   }
   function fcCard(f, open) {
     return '<details class="fcode"' + (open ? ' open' : '') + '><summary><span class="cd">' + esc(f.code) + '</span><b>' + esc(f.title) + '</b></summary><div class="in">' +
@@ -709,10 +713,10 @@
   function fbFind(q) {
     var num = /^\d+$/.test(q) ? +q : null, out = [];
     FB.faults.forEach(function (f) {
-      var t = f.title.toLowerCase(), s = 0;
+      var t = f.title.toLowerCase(), s = 0, at = f.ar && f.ar.t || '';
       if (num !== null && +f.code === num) s = 100;
       else if (num !== null && f.code.indexOf(q) >= 0) s = 60;
-      else if (t === q) s = 90; else if (t.indexOf(q) === 0) s = 70; else if (t.indexOf(q) >= 0) s = 50;
+      else if (t === q) s = 90; else if (t.indexOf(q) === 0) s = 70; else if (t.indexOf(q) >= 0 || at.indexOf(q) >= 0) s = 50;
       else if (q.length > 1 && f.q.indexOf(q) >= 0) s = 20;
       if (s) out.push([s, f]);
     });
@@ -724,13 +728,16 @@
   }
   function fbSec(t, en, v, cls) { return v ? '<div class="card fsec"><h3>' + t + ' <small dir="ltr">' + en + '</small></h3><div class="txt en ' + (cls || '') + '" dir="ltr">' + fbTxt(v) + '</div></div>' : ''; }
   function fbDetail(f) {
-    var g = f.g, h = '<div class="fhead"><span class="cd">' + f.code + '</span><h3 dir="ltr">' + esc(f.title) + '</h3>' + (g ? '<small>' + esc(GAR[g.t] || g.t) + '</small>' : '') + '</div>';
-    h += fbSec('شنو يعني هذا العطل', 'Description', f.desc || f.summary);
-    if (f.acts && f.acts.length) h += '<div class="card fsec"><h3>الأسباب والإجراءات <small dir="ltr">Causes and Actions</small></h3>' + f.acts.map(function (a, i) {
-      return '<div class="fact"><span class="n">' + (i + 1) + '</span><div>' + (a[0] ? '<div class="lbl">السبب المحتمل</div><div class="txt en cause" dir="ltr">' + fbTxt(a[0]) + '</div>' : '') +
-        (a[1] ? '<div class="lbl">الإجراء</div><div class="txt en sol" dir="ltr">' + fbTxt(a[1]) + '</div>' : '') + '</div></div>';
+    var T = arOn() ? f.ar || {} : null, A = T && T.acts, g = f.g, h = '<div class="fhead"><span class="cd">' + f.code + '</span>' + (T && T.t ? '<h3>' + esc(T.t) + '</h3><small dir="ltr">' + esc(f.title) + '</small> · ' : '<h3 dir="ltr">' + esc(f.title) + '</h3>') + (g ? '<small>' + esc(GAR[g.t] || g.t) + '</small>' : '') + '</div>';
+    var descH = fbSec('شنو يعني هذا العطل', 'Description', f.desc || f.summary);
+    if (!T) h += descH;
+    if (f.acts && f.acts.length) h += '<div class="card fsec"><h3>الأسباب والإجراءات <small dir="ltr">Causes and Actions</small></h3>' + (A || f.acts).map(function (a, i) {
+      var c = A ? 'txt' : 'txt en', d = A ? 'rtl' : 'ltr';
+      return '<div class="fact"><span class="n">' + (i + 1) + '</span><div>' + (a[0] ? '<div class="lbl">السبب المحتمل</div><div class="' + c + ' cause" dir="' + d + '">' + fbTxt(a[0]) + '</div>' : '') +
+        (a[1] ? '<div class="lbl">الإجراء</div><div class="' + c + ' sol" dir="' + d + '">' + fbTxt(a[1]) + '</div>' : '') + '</div></div>';
     }).join('') + '</div>';
     else h += '<div class="card fsec"><p class="sub" style="margin:0">' + (f.page ? 'الملف الأصلي ما كاتب أسباب أو إجراءات لهذا الرمز.' : 'هذا الرمز مذكور بالفهرس بس، وصفحة تفاصيله ناقصة من الملف الأصلي.') + '</p></div>';
+    if (T) h += '<p class="sub" style="margin:14px 0 4px">الترجمة للمساعدة، والنص الإنكليزي هو المرجع. الوصف والمعلومات الإضافية بعدها بالإنكليزي.</p>' + descH;
     h += fbSec('معلومات إضافية', 'Extra Info', f.extra) + fbSec('معلومات أكثر', 'Further Information', f.further) + fbSec('المصدر', 'Source ID', f.source);
     var L = FB.faults, p = L[f.i - 1], n = L[f.i + 1];
     h += '<div class="fnav">' + (p ? '<button type="button" class="view ghost" data-fbr="' + p.code + '">السابق <span dir="ltr">' + p.code + '</span></button>' : '<span></span>') + (n ? '<button type="button" class="view ghost" data-fbr="' + n.code + '">التالي <span dir="ltr">' + n.code + '</span></button>' : '') + '</div>';
@@ -758,19 +765,21 @@
     if (!SB || !ME || ME.status !== 'approved') { box.innerHTML = ''; return; }
     var back = '<button type="button" class="view ghost fback" data-fbback="1">→ رجوع</button>', f, g;
     $('fcIntro').classList.toggle('hidden', !!FB && fbV.v !== 'home');
-    if (FB && fbV.v === 'code' && (f = FBX[fbV.k])) { box.innerHTML = back + fbDetail(f); return; }
+    if (FB && fbV.v === 'code' && (f = FBX[fbV.k])) { box.innerHTML = '<div class="fbtop">' + back + trBtn() + '</div>' + fbDetail(f); return; }
     if (FB && fbV.v === 'info') { box.innerHTML = back + '<div class="card fsec"><h3 dir="ltr">General Information</h3><div class="txt en" dir="ltr">' + esc(FB.info || '') + '</div></div>'; return; }
     if (FB && fbV.v === 'group' && (g = FB.groups.filter(function (x) { return x.from === fbV.k; })[0])) {
       var L = FB.faults.filter(function (x) { return x.g === g; });
-      box.innerHTML = back + '<h3 class="fgt">' + esc(GAR[g.t] || g.t) + ' <small dir="ltr">' + g.from + ' – ' + g.to + '</small></h3>' + L.map(fbRow).join(''); return;
+      box.innerHTML = '<div class="fbtop">' + back + trBtn() + '</div><h3 class="fgt">' + esc(GAR[g.t] || g.t) + ' <small dir="ltr">' + g.from + ' – ' + g.to + '</small></h3>' + L.map(fbRow).join(''); return;
     }
     box.innerHTML = '<div class="search"><input id="fcq" type="search" placeholder="رمز العطل أو اسمه، مثل 8 أو SB_Fault" value="' + esc(fcQ) + '"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>' +
+      (hasAr() ? '<div class="fcbar">' + trBtn() + '</div>' : '') +
       (admin ? '<div class="fcbar"><button type="button" class="view" id="fcAdd">＋ إضافة عطل</button><button type="button" class="view ghost" id="fbUp">⬆ ' + (FB ? 'تحديث ملف الأعطال' : 'رفع ملف الأعطال') + '</button></div>' : '') + '<div id="fcList">' + fbList() + '</div>';
     $('fcq').addEventListener('input', function () { fcQ = this.value; $('fcList').innerHTML = fbList(); });
   }
   document.addEventListener('click', function (e) {
     var t = e.target, b;
-    if (t.closest('[data-fbback]')) fbBack();
+    if (t.closest('[data-fbtr]')) { fbAr = !fbAr; try { localStorage.setItem('sg-fbar', fbAr ? '1' : '0'); } catch (x) {} var y = window.pageYOffset; renderFC(); window.scrollTo(0, y); }
+    else if (t.closest('[data-fbback]')) fbBack();
     else if ((b = t.closest('[data-fbg]'))) fbGo({ v: 'group', k: +b.getAttribute('data-fbg') });
     else if ((b = t.closest('[data-fb]'))) fbGo({ v: 'code', k: b.getAttribute('data-fb') });
     else if ((b = t.closest('[data-fbr]'))) { fbV = { v: 'code', k: b.getAttribute('data-fbr'), d: fbV.d }; try { history.replaceState({ fb: fbV }, ''); } catch (x) {} renderFC(); window.scrollTo(0, 0); }
@@ -779,6 +788,12 @@
   });
   $('fbFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = ''; if (!f) return;
+    if (/\.json$/i.test(f.name) || f.type === 'application/json') {
+      setLoading(true, 'جاري قراءة الملف…');
+      f.text().then(function (t) { var p = validate(JSON.parse(t)); if (p.kind !== 'faults') throw new Error('هذا الملف مو قائمة أعطال'); if (FROWS.length) p.id = FROWS[0].id; return uploadPack(p); })
+        .catch(function (e) { setLoading(false); toastMain('ما گدرت أقرا الملف: ' + (e && e.message ? e.message : e)); });
+      return;
+    }
     setLoading(true, 'جاري التعرف على الملف…');
     isFaultBook(f).then(function (y) { if (y) return convertBook(f); setLoading(false); toastMain('هذا الملف مو قائمة أعطال (Error Help).'); })
       .catch(function (e) { setLoading(false); toastMain('ما گدرت أقرا الملف: ' + (e && e.message ? e.message : e)); });
@@ -809,6 +824,32 @@
       var did = +b.getAttribute('data-fcdel'), f = FC.filter(function (x) { return x.id === did; })[0];
       if (f && confirm('تحذف العطل «' + f.code + ' – ' + f.title + '»؟')) SB.from('fault_codes').delete().eq('id', did).then(function () { return loadFC().then(renderFC); });
     }
+  });
+
+  /* ---------- خطوات التركيب الكهربائي ---------- */
+  var INS = {}, insOpen = null;
+  try { INS = JSON.parse(localStorage.getItem('sg-inst') || '{}') || {}; } catch (e) { INS = {}; }
+  function insCount() { var n = 0, d = 0; GUIDE.elecSteps.forEach(function (g, i) { g.s.forEach(function (x, j) { n++; if (INS[i + '.' + j]) d++; }); }); return Math.round(d / n * 100); }
+  function renderInst() {
+    var pc = insCount();
+    if (insOpen === null) { insOpen = 0; GUIDE.elecSteps.some(function (g, i) { insOpen = i; return !g.s.every(function (x, j) { return INS[i + '.' + j]; }); }); }
+    $('instBox').innerHTML = '<div class="card"><div class="ipc"><b>' + pc + '%</b><span>من التركيب الكهربائي</span>' + (pc ? '<button type="button" class="view ghost" id="insReset">ابدي من جديد</button>' : '') + '</div><div class="ibar"><i style="width:' + pc + '%"></i></div></div>' +
+      GUIDE.elecSteps.map(function (g, i) {
+        var d = g.s.filter(function (x, j) { return INS[i + '.' + j]; }).length;
+        var pg = D ? g.p.map(function (t) { var x = D.pages.filter(function (y) { return y.title === t; })[0]; return x ? vbtn(x.n, x.title) : ''; }).join('') : '';
+        return '<details class="mstep" data-ins="' + i + '"' + (i === insOpen ? ' open' : '') + '><summary><span style="font-size:20px">' + g.i + '</span><span style="flex:1">' + (i + 1) + '. ' + esc(g.t) + '</span><span class="icnt' + (d === g.s.length ? ' ok' : '') + '">' + d + '/' + g.s.length + '</span></summary><div class="iin">' +
+          g.s.map(function (x, j) { return '<label class="ick"><input type="checkbox" data-ick="' + i + '.' + j + '"' + (INS[i + '.' + j] ? ' checked' : '') + '><span>' + x + '</span></label>'; }).join('') +
+          (pg ? '<div class="ipg">' + pg + '</div>' : '') + '</div></details>';
+      }).join('');
+  }
+  function insSave() { try { localStorage.setItem('sg-inst', JSON.stringify(INS)); } catch (e) {} }
+  $('instBox').addEventListener('change', function (e) {
+    var k = e.target.getAttribute('data-ick'); if (!k) return;
+    if (e.target.checked) INS[k] = 1; else delete INS[k];
+    insOpen = +k.split('.')[0]; insSave(); renderInst();
+  });
+  $('instBox').addEventListener('click', function (e) {
+    if (e.target.closest('#insReset') && confirm('تمسح كل العلامات وتبدي من 0%؟')) { INS = {}; insOpen = 0; insSave(); renderInst(); }
   });
 
   /* ---------- المخطط الميكانيكي ---------- */
@@ -908,7 +949,7 @@
       var wm = null; try { wm = localStorage.getItem('sg-mech'); } catch (e) {}
       if (!MROWS.some(function (r) { return r.id === wm; })) wm = MROWS.length ? MROWS[0].id : null;
       return wm ? loadMech(wm) : (M = null);
-    }).then(loadBook).then(function () { renderSelector(); refreshStart(); renderFC(); renderMech(); renderPages(); });
+    }).then(loadBook).then(function () { renderSelector(); refreshStart(); renderFC(); renderMech(); renderPages(); renderInst(); });
   }
   function validate(p) {
     if (!p || p.format !== 'schindler-guide-pack' || !p.id || !(p.pages || (p.kind === 'faults' && p.faults))) throw new Error('هذا الملف مو حزمة مخطط صالحة. سوّيه بأداة build_pack.py');
@@ -968,6 +1009,7 @@
         function (n, N) { setLoading(true, 'جاري قراءة الأعطال: صفحة ' + n + ' من ' + N + '…'); });
     }).then(function (p) {
       if (!p.faults.length) throw new Error('ما لگيت أعطال بهذا الملف');
+      p.faults.forEach(function (f) { var o = FBX[f.code]; if (o && o.ar && o.title === f.title && JSON.stringify(o.acts) === JSON.stringify(f.acts)) f.ar = o.ar; });
       return uploadPack(p);
     }).catch(function (e) { setLoading(false); toastMain('ما گدرت أقرا ملف الأعطال: ' + (e && e.message ? e.message : e)); });
   }

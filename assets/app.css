@@ -267,3 +267,16 @@ body:not(.tab-start) main{padding-top:8px}
 .fact .lbl{font-size:12.5px;color:var(--mut);font-weight:700;margin:4px 0 3px}
 .fnav{display:flex;justify-content:space-between;gap:8px;margin:14px 0}
 .lk{font:inherit;color:#7db4ff;background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+
+/* ترجمة الأعطال + خطوات التركيب */
+.fbtop{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.frow .tx b.ar{text-align:right}.frow .tx small.arsub{text-align:right}
+.fact .txt{white-space:pre-line;color:#dfe3f5;line-height:1.7;overflow-wrap:anywhere}
+.tabs button{min-width:0}
+@media(max-width:430px){.tabs button{font-size:10px;padding:4px 0}.tabs button svg{width:20px;height:20px}}
+.ipc{display:flex;align-items:center;gap:10px}.ipc b{font-size:30px;font-family:var(--mono)}.ipc span{flex:1;color:var(--mut)}
+.ibar{height:10px;border-radius:9px;background:#ffffff14;overflow:hidden;margin-top:10px}.ibar i{display:block;height:100%;background:var(--grn);border-radius:9px}
+.icnt{font-family:var(--mono);font-size:13px;color:var(--mut);direction:ltr}.icnt.ok{color:var(--grn)}
+.iin{padding:0 14px 14px}.ick{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);line-height:1.7;cursor:pointer}
+.ick input{width:22px;height:22px;flex:0 0 auto;margin-top:3px;accent-color:#2ecc71}.ick input:checked+span{color:var(--mut)}
+.ipg{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px}
