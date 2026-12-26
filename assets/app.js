@@ -640,7 +640,7 @@
     p.faults.forEach(function (f, i) {
       f.i = i; FBX[f.code] = f;
       f.g = p.groups.filter(function (g) { return +f.code >= g.from && +f.code <= g.to; })[0] || null;
-      f.q = [f.title, f.desc, f.extra, f.source, (f.acts || []).map(function (a) { return a.join(' '); }).join(' '), f.ar ? (f.ar.t || '') + ' ' + (f.ar.acts || []).map(function (a) { return a.join(' '); }).join(' ') : ''].join(' ').toLowerCase();
+      f.q = [f.title, f.desc, f.extra, f.source, (f.acts || []).map(function (a) { return a.join(' '); }).join(' '), f.ar ? [f.ar.t, f.ar.desc, f.ar.extra].join(' ') + ' ' + (f.ar.acts || []).map(function (a) { return a.join(' '); }).join(' ') : ''].join(' ').toLowerCase();
     });
   }
   function loadBook() {
@@ -669,7 +669,7 @@
     if ($('fault').classList.contains('on')) window.scrollTo(0, fbScroll[fbKey(fbV)] || 0);
   });
   function fbRow(f) {
-    return '<button type="button" class="frow" data-fb="' + f.code + '"><span class="cd">' + f.code + '</span><span class="tx">' + (arOn() && f.ar && f.ar.t ? '<b class="ar">' + esc(f.ar.t) + '</b><small dir="ltr" class="arsub">' + esc(f.title) + '</small>' : '<b dir="ltr">' + esc(f.title) + '</b><small dir="ltr">' + esc((f.desc || f.extra || '').split('\n')[0]) + '</small>') + '</span><i>‹</i></button>';
+    return '<button type="button" class="frow" data-fb="' + f.code + '"><span class="cd">' + f.code + '</span><span class="tx">' + (arOn() && f.ar && f.ar.t ? '<b class="ar">' + bdi(esc(f.ar.t)) + '</b><small dir="ltr" class="arsub">' + esc(f.title) + '</small>' : '<b dir="ltr">' + esc(f.title) + '</b><small dir="ltr">' + esc((f.desc || f.extra || '').split('\n')[0]) + '</small>') + '</span><i>‹</i></button>';
   }
   function fcCard(f, open) {
     return '<details class="fcode"' + (open ? ' open' : '') + '><summary><span class="cd">' + esc(f.code) + '</span><b>' + esc(f.title) + '</b></summary><div class="in">' +
@@ -690,23 +690,40 @@
     });
     return out.sort(function (a, b) { return b[0] - a[0] || a[1].i - b[1].i; }).map(function (x) { return x[1]; });
   }
+  /* النص العربي: كل رمز إنكليزي ينعزل حتى ما تتخربط الأقواس والأرقام */
+  function bdi(h) {
+    h = h.replace(/^((?:- )?(?:0?x)?[0-9A-Fa-f]+ ?\( ?(?:hex|dec)[^)\n]*\)?(?: ?\/ ?\(?[0-9]+\)? ?(?:\(dec\))?)?|x?[0-9A-F]+ Hex ?\(\d+ Dec\))(?=[ :=])/gm, '<bdi dir="ltr">$1</bdi>');
+    return h.split(/(<[^>]*>|&[a-z#0-9]+;)/).map(function (x, i) {
+      return i % 2 ? x : x.replace(/[A-Za-z0-9_#~+\-][\w#~+\-.\/:=*%'°\[\]]*(?:(?: ?\/ ?| ?)\([\w#.\/ \-]+\)|(?: [\/=+\-]+)? (?=[A-Za-z0-9#])[\w#~+\-.\/:=*%'°\[\]]+)*/g, function (m) {
+        var e = /[:.=\-\/+']*$/.exec(m)[0], b = m.slice(0, m.length - e.length); return /[A-Za-z0-9]/.test(b) ? '<bdi dir="ltr">' + b + '</bdi>' + e : m;
+      });
+    }).join('');
+  }
+  function fbArT(v) { return bdi(fbTxt(v)); }
   function fbTxt(t) {
     return esc(t).replace(/General Information/g, FB.info ? '<button type="button" class="lk" data-fbinfo="1">General Information</button>' : 'General Information')
-      .replace(/\b((?:error|message|event)s?(?: message| id)?s?:?\s+#?)(\d{4})\b/gi, function (m, a, c) { return FBX[c] ? a + '<button type="button" class="lk" data-fb="' + c + '">' + c + '</button>' : m; });
+      .replace(/\b((?:error|message|event)s?(?: message| id)?s?:?\s+#?)(\d{4})\b/gi, function (m, a, c) { return FBX[c] ? a + '<button type="button" class="lk" data-fb="' + c + '">' + c + '</button>' : m; })
+      .replace(/المعلومات العامة/g, function (m) { return FB.info ? '<button type="button" class="lk" data-fbinfo="1">' + m + '</button>' : m; })
+      .replace(/((?:خطأ|الخطأ|الأخطاء|رسالة|الرسالة|الحدث|التحذير)(?: CPU)?(?: رقم)?:? #?)(\d{4})(?!\d)/g, function (m, a, c) { return FBX[c] ? a + '<button type="button" class="lk" data-fb="' + c + '">' + c + '</button>' : m; });
   }
-  function fbSec(t, en, v, cls) { return v ? '<div class="card fsec"><h3>' + t + ' <small dir="ltr">' + en + '</small></h3><div class="txt en ' + (cls || '') + '" dir="ltr">' + fbTxt(v) + '</div></div>' : ''; }
+  function fbSec(t, en, v, ar) {
+    if (!v) return '';
+    var x = ar ? '<div class="txt" dir="rtl">' + fbArT(ar) + '</div><details class="orig"><summary>النص الأصلي بالإنكليزي</summary><div class="txt en" dir="ltr">' + fbTxt(v) + '</div></details>' : '<div class="txt en" dir="ltr">' + fbTxt(v) + '</div>';
+    return '<div class="card fsec"><h3>' + t + ' <small dir="ltr">' + en + '</small></h3>' + x + '</div>';
+  }
   function fbDetail(f) {
-    var T = arOn() ? f.ar || {} : null, A = T && T.acts, g = f.g, h = '<div class="fhead"><span class="cd">' + f.code + '</span>' + (T && T.t ? '<h3>' + esc(T.t) + '</h3><small dir="ltr">' + esc(f.title) + '</small> · ' : '<h3 dir="ltr">' + esc(f.title) + '</h3>') + (g ? '<small>' + esc(GAR[g.t] || g.t) + '</small>' : '') + '</div>';
-    var descH = fbSec('شنو يعني هذا العطل', 'Description', f.desc || f.summary);
-    if (!T) h += descH;
+    var T = arOn() ? f.ar || {} : null, A = T && T.acts, g = f.g, h = '<div class="fhead"><span class="cd">' + f.code + '</span>' + (T && T.t ? '<h3>' + bdi(esc(T.t)) + '</h3><small dir="ltr">' + esc(f.title) + '</small> · ' : '<h3 dir="ltr">' + esc(f.title) + '</h3>') + (g ? '<small>' + esc(GAR[g.t] || g.t) + '</small>' : '') + '</div>';
+    var descH = fbSec('شنو يعني هذا العطل', 'Description', f.desc || f.summary, T && T.desc), full = T && (T.desc || !f.desc);
+    if (!T || full) h += descH;
     if (f.acts && f.acts.length) h += '<div class="card fsec"><h3>الأسباب والإجراءات <small dir="ltr">Causes and Actions</small></h3>' + (A || f.acts).map(function (a, i) {
-      var c = A ? 'txt' : 'txt en', d = A ? 'rtl' : 'ltr';
-      return '<div class="fact"><span class="n">' + (i + 1) + '</span><div>' + (a[0] ? '<div class="lbl">السبب المحتمل</div><div class="' + c + ' cause" dir="' + d + '">' + fbTxt(a[0]) + '</div>' : '') +
-        (a[1] ? '<div class="lbl">الإجراء</div><div class="' + c + ' sol" dir="' + d + '">' + fbTxt(a[1]) + '</div>' : '') + '</div></div>';
+      var c = A ? 'txt' : 'txt en', d = A ? 'rtl' : 'ltr', tx = A ? fbArT : fbTxt;
+      return '<div class="fact"><span class="n">' + (i + 1) + '</span><div>' + (a[0] ? '<div class="lbl">السبب المحتمل</div><div class="' + c + ' cause" dir="' + d + '">' + tx(a[0]) + '</div>' : '') +
+        (a[1] ? '<div class="lbl">الإجراء</div><div class="' + c + ' sol" dir="' + d + '">' + tx(a[1]) + '</div>' : '') + '</div></div>';
     }).join('') + '</div>';
     else h += '<div class="card fsec"><p class="sub" style="margin:0">' + (f.page ? 'الملف الأصلي ما كاتب أسباب أو إجراءات لهذا الرمز.' : 'هذا الرمز مذكور بالفهرس بس، وصفحة تفاصيله ناقصة من الملف الأصلي.') + '</p></div>';
-    if (T) h += '<p class="sub" style="margin:14px 0 4px">الترجمة للمساعدة، والنص الإنكليزي هو المرجع. الوصف والمعلومات الإضافية بعدها بالإنكليزي.</p>' + descH;
-    h += fbSec('معلومات إضافية', 'Extra Info', f.extra) + fbSec('معلومات أكثر', 'Further Information', f.further) + fbSec('المصدر', 'Source ID', f.source);
+    if (T && !full) h += '<p class="sub" style="margin:14px 0 4px">الترجمة الكاملة للوصف موجودة بملف الأعطال الجديد. ارفعه من هنا حتى تطلع.</p>' + descH;
+    h += fbSec('معلومات إضافية', 'Extra Info', f.extra, T && T.extra) + fbSec('معلومات أكثر', 'Further Information', f.further, T && T.further) + fbSec('المصدر', 'Source ID', f.source, T && T.source);
+    if (T) h += '<p class="sub" style="margin:14px 0 4px">الترجمة للمساعدة، والنص الإنكليزي هو المرجع.</p>';
     var L = FB.faults, p = L[f.i - 1], n = L[f.i + 1];
     h += '<div class="fnav">' + (p ? '<button type="button" class="view ghost" data-fbr="' + p.code + '">السابق <span dir="ltr">' + p.code + '</span></button>' : '<span></span>') + (n ? '<button type="button" class="view ghost" data-fbr="' + n.code + '">التالي <span dir="ltr">' + n.code + '</span></button>' : '') + '</div>';
     return h + '<p class="sub" style="font-size:12.5px">' + (f.page ? 'المصدر: صفحة ' + f.page + ' من ملف الأعطال. ' : '') + 'الإجراءات للفنيين المخوّلين، وحسب تعليمات السلامة.</p>';
@@ -734,7 +751,7 @@
     var back = '<button type="button" class="view ghost fback" data-fbback="1">→ رجوع</button>', f, g;
     $('fcIntro').classList.toggle('hidden', !!FB && fbV.v !== 'home');
     if (FB && fbV.v === 'code' && (f = FBX[fbV.k])) { box.innerHTML = '<div class="fbtop">' + back + trBtn() + '</div>' + fbDetail(f); return; }
-    if (FB && fbV.v === 'info') { box.innerHTML = back + '<div class="card fsec"><h3 dir="ltr">General Information</h3><div class="txt en" dir="ltr">' + esc(FB.info || '') + '</div></div>'; return; }
+    if (FB && fbV.v === 'info') { box.innerHTML = back + '<div class="card fsec">' + (arOn() && FB.infoAr ? '<h3>المعلومات العامة</h3><div class="txt" dir="rtl">' + bdi(esc(FB.infoAr)) + '</div>' : '<h3 dir="ltr">General Information</h3><div class="txt en" dir="ltr">' + esc(FB.info || '') + '</div>') + '</div>'; return; }
     if (FB && fbV.v === 'group' && (g = FB.groups.filter(function (x) { return x.from === fbV.k; })[0])) {
       var L = FB.faults.filter(function (x) { return x.g === g; });
       box.innerHTML = '<div class="fbtop">' + back + trBtn() + '</div><h3 class="fgt">' + esc(GAR[g.t] || g.t) + ' <small dir="ltr">' + g.from + ' – ' + g.to + '</small></h3>' + L.map(fbRow).join(''); return;
@@ -978,6 +995,7 @@
     }).then(function (p) {
       if (!p.faults.length) throw new Error('ما لگيت أعطال بهذا الملف');
       p.faults.forEach(function (f) { var o = FBX[f.code]; if (o && o.ar && o.title === f.title && JSON.stringify(o.acts) === JSON.stringify(f.acts)) f.ar = o.ar; });
+      if (FB.infoAr && !p.infoAr && p.info === FB.info) p.infoAr = FB.infoAr;
       return uploadPack(p);
     }).catch(function (e) { setLoading(false); toastMain('ما گدرت أقرا ملف الأعطال: ' + (e && e.message ? e.message : e)); });
   }
