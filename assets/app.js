@@ -822,11 +822,57 @@
       GUIDE.elecSteps.map(function (g, i) {
         var d = g.s.filter(function (x, j) { return INS[i + '.' + j]; }).length;
         var pg = D ? g.p.map(function (t) { var x = D.pages.filter(function (y) { return y.title === t; })[0]; return x ? vbtn(x.n, x.title) : ''; }).join('') : '';
-        return '<details class="mstep" data-ins="' + i + '"' + (i === insOpen ? ' open' : '') + '><summary><span style="font-size:20px">' + g.i + '</span><span style="flex:1">' + (i + 1) + '. ' + esc(g.t) + '</span><span class="icnt' + (d === g.s.length ? ' ok' : '') + '">' + d + '/' + g.s.length + '</span></summary><div class="iin">' +
+        return '<details class="mstep" data-ins="' + i + '"' + (i === insOpen ? ' open' : '') + '><summary><span style="font-size:20px">' + g.i + '</span><span style="flex:1">' + (i + 1) + '. ' + esc(g.t) + '</span><span class="icnt' + (d === g.s.length ? ' ok' : '') + '">' + d + '/' + g.s.length + '</span></summary><div class="iin"><div class="ian" data-ian="' + i + '"></div>' +
           g.s.map(function (x, j) { return '<label class="ick"><input type="checkbox" data-ick="' + i + '.' + j + '"' + (INS[i + '.' + j] ? ' checked' : '') + '><span>' + x + '</span></label>'; }).join('') +
           (pg ? '<div class="ipg">' + pg + '</div>' : '') + '</div></details>';
       }).join('');
+    if (insOpen >= 0) plMount(insOpen); if (PL.play) plGo(true);
   }
+  /* فيديو وصور كل مرحلة: رسم متحرك على canvas، خطوة بخطوة */
+  var PL = { i: -1, j: 0, u: 0, play: false, raf: 0, last: 0 };
+  function plMount(i) {
+    var el = document.querySelector('[data-ian="' + i + '"]'), g = GUIDE.elecSteps[i]; if (!el || !window.InstAnim || el.firstChild) return;
+    if (PL.i !== i) { PL.i = i; PL.j = 0; PL.u = .93; PL.play = false; }
+    el.innerHTML = '<div class="iav"><canvas width="720" height="500" data-ipl="toggle"></canvas><button type="button" class="iapl" data-ipl="toggle" aria-label="تشغيل">▶</button></div><div class="iabar"><i></i></div><p class="iacap"></p>' +
+      '<div class="iact"><button type="button" class="view ghost" data-ipl="prev">السابقة</button><button type="button" class="view" data-ipl="toggle2">▶ شغّل الفيديو</button><button type="button" class="view ghost" data-ipl="next">التالية</button><button type="button" class="view ghost" data-ipl="save">⬇ صورة</button></div>' +
+      '<div class="iath">' + g.s.map(function (x, j) { return '<button type="button" data-ipj="' + j + '" aria-label="خطوة ' + (j + 1) + '"><canvas width="216" height="150"></canvas><b>' + (j + 1) + '</b></button>'; }).join('') + '</div>';
+    var paint = function () { qsa('.iath canvas', el).forEach(function (c, j) { InstAnim.draw(c.getContext('2d'), 216, i, j, .93, 5); }); plDraw(); };
+    paint(); if (document.fonts && document.fonts.load) document.fonts.load('700 14px Cairo', 'سلام').then(paint).catch(function () {});
+  }
+  function plEl() { return document.querySelector('[data-ian="' + PL.i + '"]'); }
+  function plDraw() {
+    var el = plEl(), g = GUIDE.elecSteps[PL.i]; if (!el || !el.firstChild) return;
+    InstAnim.draw($q('.iav canvas', el).getContext('2d'), 720, PL.i, PL.j, PL.u, InstAnim.dur(g.s[PL.j]));
+    $q('.iabar i', el).style.width = (PL.j + PL.u) / g.s.length * 100 + '%';
+    if (el._k !== PL.j + '|' + PL.play) { el._k = PL.j + '|' + PL.play; $q('.iacap', el).innerHTML = '<b>' + (PL.j + 1) + '/' + g.s.length + '</b> ' + g.s[PL.j]; $q('.iapl', el).style.display = PL.play ? 'none' : ''; $q('[data-ipl="toggle2"]', el).textContent = PL.play ? '⏸ وقّف' : '▶ شغّل الفيديو'; qsa('.iath button', el).forEach(function (b, j) { b.classList.toggle('on', j === PL.j); }); }
+  }
+  function $q(s, el) { return el.querySelector(s); }
+  function plGo(on) { PL.play = on; cancelAnimationFrame(PL.raf); PL.last = 0; if (on) PL.raf = requestAnimationFrame(plTick); plDraw(); }
+  function plTick(t) {
+    var el = plEl(), g = GUIDE.elecSteps[PL.i]; if (!PL.play || !el || !el.offsetParent) { PL.play = false; plDraw(); return; }
+    if (PL.last) PL.u += Math.min(100, t - PL.last) / 1000 / InstAnim.dur(g.s[PL.j]); PL.last = t;
+    if (PL.u >= 1) { if (PL.j < g.s.length - 1) { PL.j++; PL.u = 0; } else { PL.u = 1; PL.play = false; } }
+    plDraw(); if (PL.play) PL.raf = requestAnimationFrame(plTick);
+  }
+  function plSave() {
+    var c = document.createElement('canvas'), i = PL.i, j = PL.j; c.width = 1080; c.height = 1350;
+    InstAnim.frame(c.getContext('2d'), 1080, i, j, .93, GUIDE.elecSteps[i], null, 5);
+    c.toBlob(function (b) {
+      var n = 'install-' + (i + 1) + '-' + (j + 1) + '.png', f; try { f = new File([b], n, { type: 'image/png' }); } catch (e) {}
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(function () {}); return; }
+      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    }, 'image/png');
+  }
+  $('instBox').addEventListener('toggle', function (e) { var d = e.target; if (d.open && d.hasAttribute('data-ins')) { var i = +d.getAttribute('data-ins'); if (PL.i !== i && PL.play) plGo(false); if (PL.i !== i) { var o = plEl(); if (o) { o.innerHTML = ''; o._k = ''; } } plMount(i); } }, true);
+  $('instBox').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ipl],[data-ipj]'), box = b && b.closest('[data-ian]'); if (!b) return;
+    var n = GUIDE.elecSteps[+box.getAttribute('data-ian')].s.length, a = b.getAttribute('data-ipl');
+    if (PL.i !== +box.getAttribute('data-ian')) { plGo(false); PL.i = +box.getAttribute('data-ian'); PL.j = 0; PL.u = 0; }
+    if (a === 'save') { plSave(); return; }
+    if (a === 'prev' || a === 'next') { PL.j = Math.max(0, Math.min(n - 1, PL.j + (a === 'next' ? 1 : -1))); PL.u = PL.play ? 0 : .93; plGo(PL.play); return; }
+    if (b.hasAttribute('data-ipj')) { PL.j = +b.getAttribute('data-ipj'); PL.u = 0; plGo(true); return; }
+    if (!PL.play) { if (PL.u >= .9) { if (PL.u >= 1 && PL.j === n - 1) PL.j = 0; PL.u = 0; } plGo(true); } else plGo(false);
+  });
   function insSave() { try { localStorage.setItem('sg-inst', JSON.stringify(INS)); } catch (e) {} }
   $('instBox').addEventListener('change', function (e) {
     var k = e.target.getAttribute('data-ick'); if (!k) return;

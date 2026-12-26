@@ -285,3 +285,12 @@ body:not(.tab-start) main{padding-top:8px}
 
 .orig{margin-top:12px}.orig summary{cursor:pointer;color:var(--mut,#9aa4bf);font-size:13px;padding:6px 0}
 .fsec .txt{white-space:pre-line;color:#dfe3f5;line-height:1.75;overflow-wrap:anywhere}
+
+/* فيديو وصور التركيب */
+.ian{margin:2px 0 8px}.iav{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);line-height:0}.iav canvas{width:100%;height:auto;cursor:pointer}
+.iapl{position:absolute;inset:0;margin:auto;width:62px;height:62px;border-radius:50%;border:0;background:#ff3b2fe6;color:#fff;font-size:24px;line-height:62px;padding:0 0 0 4px;cursor:pointer;box-shadow:0 6px 24px #0008}
+.iabar{height:4px;background:var(--line);border-radius:4px;margin-top:8px;overflow:hidden}.iabar i{display:block;height:100%;background:linear-gradient(90deg,var(--red2),var(--red))}
+.iacap{margin:8px 0;min-height:5.2em;line-height:1.75}.iacap b{color:var(--red2);font-family:var(--mono);direction:ltr;unicode-bidi:isolate}
+.iact{display:flex;flex-wrap:wrap;gap:6px}
+.iath{display:flex;gap:8px;overflow-x:auto;padding:10px 0 6px;scrollbar-width:none}.iath button{position:relative;flex:0 0 108px;padding:0;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:none;line-height:0;cursor:pointer}.iath button.on{border-color:var(--red)}.iath canvas{width:100%;height:auto}
+.iath b{position:absolute;top:4px;right:4px;background:#0b1020cc;color:#fff;border-radius:6px;font-size:12px;line-height:18px;padding:0 6px}
