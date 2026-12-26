@@ -7,7 +7,7 @@
 <title>دليل مخططات المصاعد</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=202612270130">
+<link rel="stylesheet" href="assets/app.css?v=202612270200">
 </head>
 <body class="tab-start">
 <noscript><div style="padding:30px;text-align:center;color:#fff">هذا الدليل يحتاج JavaScript. افتحه بمتصفح (Chrome أو Safari)، مو من داخل واتساب أو تيليگرام أو مدير الملفات.</div></noscript>
@@ -112,9 +112,10 @@
 </section>
 <section id="dict">
   <h2>القاموس</h2>
-  <p class="sub">اكتب الرمز أو الكلمة بالعربي. اضغط على الزر حتى يفتح مكانه بالمخطط.</p>
+  <p class="sub">اكتب الرمز أو الكلمة بالعربي أو الإنكليزي. اضغط على الزر حتى يفتح مكانه بالمخطط.</p>
   <div class="search"><input id="dq" type="search" placeholder="KTS، فرامل، باب، بطارية..."><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div>
-  <div class="card" style="padding:6px 12px"><table><thead><tr><th>الرمز</th><th>المعنى</th><th></th></tr></thead><tbody id="dtable"></tbody></table></div>
+  <div class="fbtop" style="margin:8px 0"><button type="button" class="view" id="dtr">🌐 English</button><small id="dcount" style="color:var(--mut)"></small></div>
+  <div class="card" style="padding:6px 12px"><table><thead><tr><th>الرمز</th><th id="dmh">المعنى</th><th></th></tr></thead><tbody id="dtable"></tbody></table></div>
 </section>
 <section id="admin"></section>
 </main>
@@ -161,13 +162,13 @@
   </div>
 </div>
 
-<script src="assets/supabase.js?v=202612270130"></script>
-<script src="assets/config.js?v=202612270130"></script>
-<script src="assets/data.js?v=202612270130"></script>
-<script src="assets/install.js?v=202612270130"></script>
-<script src="assets/sc-template.js?v=202612270130"></script>
-<script src="assets/pdfpack.js?v=202612270130"></script>
-<script src="assets/faultbook.js?v=202612270130"></script>
-<script src="assets/app.js?v=202612270130"></script>
+<script src="assets/supabase.js?v=202612270200"></script>
+<script src="assets/config.js?v=202612270200"></script>
+<script src="assets/data.js?v=202612270200"></script>
+<script src="assets/install.js?v=202612270200"></script>
+<script src="assets/sc-template.js?v=202612270200"></script>
+<script src="assets/pdfpack.js?v=202612270200"></script>
+<script src="assets/faultbook.js?v=202612270200"></script>
+<script src="assets/app.js?v=202612270200"></script>
 </body>
 </html>

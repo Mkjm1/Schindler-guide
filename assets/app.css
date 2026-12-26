@@ -280,3 +280,5 @@ body:not(.tab-start) main{padding-top:8px}
 .iin{padding:0 14px 14px}.ick{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);line-height:1.7;cursor:pointer}
 .ick input{width:22px;height:22px;flex:0 0 auto;margin-top:3px;accent-color:#2ecc71}.ick input:checked+span{color:var(--mut)}
 .ipg{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px}
+
+.dloc{display:block;color:var(--mut);font-size:11px;font-family:var(--mono);margin-top:3px;text-align:right}

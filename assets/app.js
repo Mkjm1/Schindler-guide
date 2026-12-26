@@ -184,13 +184,25 @@
     }
     return null;
   }
+  /* القاموس عربي/إنكليزي */
+  var dEn = false, FCM = {}, FCD = null;
+  try { dEn = localStorage.getItem('sg-dicten') === '1'; } catch (e) {}
+  function findCached(c) { if (FCD !== D) { FCD = D; FCM = {}; } if (!(c in FCM)) FCM[c] = findCode(c); return FCM[c]; }
+  $('dtr').addEventListener('click', function () {
+    dEn = !dEn; try { localStorage.setItem('sg-dicten', dEn ? '1' : '0'); } catch (e) {}
+    renderDict($('dq').value);
+  });
   function renderDict(q) {
     q = (q || '').trim().toLowerCase();
-    var R = GUIDE.dict.filter(function (r) { return (r[0] + ' ' + r[1]).toLowerCase().indexOf(q) >= 0; });
+    $('dtr').textContent = dEn ? '🌐 ترجمة للعربي' : '🌐 English';
+    $('dmh').textContent = dEn ? 'Meaning' : 'المعنى';
+    var R = GUIDE.dict.filter(function (r) { return (r[0] + ' ' + r[1] + ' ' + r[2]).toLowerCase().indexOf(q) >= 0; });
+    if (q) R.sort(function (a, b) { var k = function (r) { var c = r[0].toLowerCase(); return c === q ? 0 : c.indexOf(q) === 0 ? 1 : 2; }; return k(a) - k(b); });
+    $('dcount').textContent = R.length + ' رمز';
     $('dtable').innerHTML = R.map(function (r) {
-      var f = findCode(r[0]), b = '';
+      var f = r[3] === 'B5' ? null : findCached(r[0]), b = '';
       if (f) b = f.i >= 0 ? '<button type="button" class="view ghost" data-tr="' + f.p + '|' + f.i + '">' + EYE + 'ص ' + f.p + '</button>' : vbtn(f.p, null, null, null, null, 'ghost');
-      return '<tr><td><code>' + esc(r[0]) + '</code></td><td>' + esc(r[1]) + '</td><td style="text-align:left">' + b + '</td></tr>';
+      return '<tr><td><code>' + esc(r[0]) + '</code>' + (r[3] ? '<small class="dloc" dir="ltr">' + (r[3] === 'B5' ? 'Bionic 5' : esc(r[3])) + '</small>' : '') + '</td><td' + (dEn ? ' dir="ltr" style="text-align:left"' : '') + '>' + esc(dEn ? r[2] : r[1]) + '</td><td style="text-align:left">' + b + '</td></tr>';
     }).join('') || '<tr><td colspan="3" style="color:var(--mut)">ماكو نتيجة.</td></tr>';
   }
 
